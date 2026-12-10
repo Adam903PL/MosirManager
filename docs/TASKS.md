@@ -82,12 +82,32 @@ Zdejmowanie blokad `/school` (audyt): Codex Web A – ✅ dialog i server action
 
 ## Saldo i asystent
 
-| Zadanie                                                              | Kto           | Stan   |
-| -------------------------------------------------------------------- | ------------- | ------ |
-| Saldo: księga `wallet_transactions`, doładowania, płatności i zwroty | DB            | ✅     |
-| Salda mieszkańców w `/admin`, źródło płatności i dokumenty salda     | Codex Web A   | ✅     |
-| Wybór źródła płatności i doładowanie w mobile                        | Worker mobile | W toku |
-| Asystent MCP korzystający z salda                                    | Worker MCP    | W toku |
+| Zadanie                                                              | Kto           | Stan |
+| -------------------------------------------------------------------- | ------------- | ---- |
+| Saldo: księga `wallet_transactions`, doładowania, płatności i zwroty | DB            | ✅   |
+| Salda mieszkańców w `/admin`, źródło płatności i dokumenty salda     | Codex Web A   | ✅   |
+| Wybór źródła płatności i doładowanie w mobile                        | Worker mobile | ✅   |
+| Asystent MCP korzystający z salda                                    | Worker MCP    | ✅   |
+
+## Poprawki po ocenie jury (noc 10/11.12, cut-line 05:00, freeze 8:30)
+
+Kontrakt nowych RPC: `CLAUDE.md` sekcja 5, „Kontrakt RPC – poprawki po ocenie”. Lokalną bazę (`pnpm db:reset`) resetuje **tylko strumień DB** – web i mobile testują na Cloud.
+
+| #   | Zadanie                                                                                                                           | Kto    | Stan |
+| --- | --------------------------------------------------------------------------------------------------------------------------------- | ------ | ---- |
+| F0  | Mobile: web fallback potwierdzeń, odświeżanie podsumowania, błąd salda, sortowanie propozycji, 3 tygodnie, bilet STAFFED          | Mobile |      |
+| F0b | MCP: jawne błędy zamiast pustych `catch`                                                                                          | DB     |      |
+| D9  | `demo_payments`                                                                                                                   | DB     |      |
+| D10 | Ochrona lekcji: `remote_open` / `issue_service_code` awaryjnie z powodem                                                          | DB     |      |
+| D11 | `pilot_report` + `settings.pilot_baseline_pct`                                                                                    | DB     |      |
+| D12 | Limit 5 nadchodzących rezerwacji                                                                                                  | DB     |      |
+| D13 | Światło S8 (`LIGHT_ON` / `LIGHT_OFF`)                                                                                             | DB     |      |
+| D14 | `school_timetable` + `extend_school_timetable`                                                                                    | DB     |      |
+| D15 | Retencja `purge_old_data`                                                                                                         | DB     |      |
+| W7  | Pulpit: pasek KPI; `/admin/raport` (CSV, wydruk); salda w osobnej zakładce; okno „Awaryjnie” przy otwarciu w czasie lekcji        | Web    |      |
+| W8  | `/school`: ostatnie zdarzenia, raport szkoły, podgląd planu lekcji; stan światła w pulpicie i symulatorze                         | Web    |      |
+| M6  | Mobile: logika do `src/lib` z testami `node --test`, podział ekranów 935/821 linii, ukrycie karty demo przy `demo_payments=false` | Mobile |      |
+| X6  | Dokumenty, speech, Q&A, DECISIONS, AI_LOG, liczby testów i próby                                                                  | DB     |      |
 
 ## Pomysły (po MVP)
 
