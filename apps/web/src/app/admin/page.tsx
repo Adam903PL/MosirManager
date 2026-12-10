@@ -1,0 +1,19 @@
+import type { Metadata } from 'next';
+import { Suspense } from 'react';
+import { Dispatcher } from '@/components/ops/dispatcher';
+import { OpsShell } from '@/components/ops/ops-shell';
+import { SuperAdminGate } from '@/components/ops/super-admin-gate';
+
+export const metadata: Metadata = { title: 'Pulpit dyspozytora – MosirManager' };
+
+export default function AdminDashboardPage() {
+  return (
+    <OpsShell title="Pulpit dyspozytora MOSiR" subtitle="Obiekty, zamki, alerty i zdarzenia – odświeżanie co 3 s">
+      <Suspense fallback={<p className="text-zinc-500">Sprawdzam uprawnienia…</p>}>
+        <SuperAdminGate>
+          <Dispatcher />
+        </SuperAdminGate>
+      </Suspense>
+    </OpsShell>
+  );
+}
