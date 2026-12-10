@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { Platform } from 'react-native';
 import Svg, { Circle, Path, Polygon, Rect, Text } from 'react-native-svg';
 import { isoModel, type IsoModelKind } from '@mosir/shared';
 
@@ -8,8 +9,11 @@ export const IsoModel = memo(function IsoModel({ kind, height = 140, width = '10
 }) {
   const { viewBox, shapes } = isoModel(kind, batteryPercent);
   return (
-    <Svg viewBox={viewBox} width={width} height={height} accessible={false}
-      accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Svg viewBox={viewBox} width={width} height={height}
+      {...(Platform.OS === 'web' ? { 'aria-hidden': true as const } : {
+        accessible: false, accessibilityElementsHidden: true,
+        importantForAccessibility: 'no-hide-descendants' as const,
+      })}>
       {shapes.map(({ type, children, ...attrs }, index) => {
         switch (type) {
           case 'polygon': return <Polygon key={index} {...attrs} />;

@@ -385,12 +385,13 @@ export default function FacilityDetailScreen() {
                 Pokazujemy wyłącznie wolne godziny. Czas lokalny: Lublin.
               </Text>
 
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                 {dayGroups.map(group => {
                   const active = (selectedDay ?? dayGroups[0]?.dateKey) === group.dateKey;
-                  return <Pressable key={group.dateKey} accessibilityRole="button" accessibilityState={{ selected: active }}
-                    onPress={() => setSelectedDay(group.dateKey)} style={[styles.dayButton, { backgroundColor: active ? theme.primary : theme.surface, borderColor: theme.border }]}>
-                    <Text style={{ color: active ? theme.primaryText : theme.text, fontSize: 13, fontWeight: '700' }}>{group.label}</Text>
+                  return <Pressable key={group.dateKey} accessibilityRole="button" accessibilityLabel={group.label} accessibilityState={{ selected: active }}
+                    onPress={() => { setSelectedDay(group.dateKey); if (!active) setSelectedSlot(null); }} style={[styles.dayButton, { backgroundColor: active ? theme.primary : theme.surface, borderColor: theme.border }]}>
+                    <Text style={{ color: active ? theme.primaryText : theme.text, fontSize: 12, fontWeight: '600' }}>{group.slots[0].startDate.toLocaleDateString('pl-PL', { timeZone: 'Europe/Warsaw', weekday: 'short' })}</Text>
+                    <Text style={{ color: active ? theme.primaryText : theme.text, fontSize: 20, fontWeight: '800' }}>{Number(group.dateKey.slice(8))}</Text>
                   </Pressable>;
                 })}
               </ScrollView>
@@ -471,7 +472,7 @@ export default function FacilityDetailScreen() {
                     <Pressable
                       key={h}
                       accessibilityRole="button"
-                      accessibilityLabel={`${h} godziny`}
+                      accessibilityLabel={`${h} ${h === 1 ? 'godzina' : 'godziny'}`}
                       accessibilityState={{ selected: active, disabled: !allowed }}
                       disabled={!allowed}
                       onPress={() => setHours(h)}
@@ -548,7 +549,7 @@ export default function FacilityDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  dayButton: { borderWidth: 1, borderRadius: 9, paddingHorizontal: 13, minHeight: 52, justifyContent: 'center' },
+  dayButton: { borderWidth: 1, borderRadius: 9, minWidth: 44, paddingHorizontal: 6, minHeight: 58, justifyContent: 'center', alignItems: 'center' },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   legendDot: { width: 13, height: 13, borderRadius: 3, borderWidth: 1 },
   screen: {
@@ -651,6 +652,8 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
   },
   slotPill: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     borderRadius: Radius.md,

@@ -120,3 +120,10 @@ trzymanym w osobnej tabeli `device_secrets` bez dostępu dla klientów API.
 
 Cała logika używa `app_now()` = `now()` + przesunięcie z `settings`. Na demo przesuwamy czas („+15 min”, „skocz do
 wt 18:55”) bez czekania. Nigdzie nie ma gołego `now()`.
+
+## 9. Wygląd mobile
+
+Wybrana makieta jest wspólnym wzorem dla web i mobile: jasny, ciepły motyw, ciemnozielone nagłówki,
+izometryczne modele opisane danymi SVG bez React w `packages/shared`. Mobile zachowuje jasny motyw
+także przy ciemnym ustawieniu telefonu. Wybór terminu pokazuje statusy wolne i wybrane: obecny kontrakt
+`get_availability` nie rozróżnia przyczyn niedostępności, więc UI nie zgaduje, czy termin zajmuje szkoła czy rezerwacja.

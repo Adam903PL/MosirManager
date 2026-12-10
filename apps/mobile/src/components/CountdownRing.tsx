@@ -1,5 +1,5 @@
 import Svg, { Circle } from 'react-native-svg';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { MonoFont, useAppTheme } from '@/constants/theme';
 import { formatCountdownMmSs } from '@/lib/format';
 
@@ -11,7 +11,8 @@ export function CountdownRing({ remainingMs }: { remainingMs: number }) {
   const color = remainingMs <= 60_000 ? theme.danger : theme.primary;
   return (
     <View style={styles.ring} accessible accessibilityLabel={`Czas na płatność: ${formatCountdownMmSs(remainingMs)}`}>
-      <Svg width={124} height={124} viewBox="0 0 124 124" accessible={false} accessibilityElementsHidden>
+      <Svg width={124} height={124} viewBox="0 0 124 124"
+        {...(Platform.OS === 'web' ? { 'aria-hidden': true as const } : { accessible: false, accessibilityElementsHidden: true })}>
         <Circle cx={62} cy={62} r={53} fill="none" stroke={theme.border} strokeWidth={5} />
         <Circle cx={62} cy={62} r={53} fill="none" stroke={color} strokeWidth={5} strokeLinecap="round"
           strokeDasharray={`${circumference} ${circumference}`} strokeDashoffset={circumference * (1 - progress)}
