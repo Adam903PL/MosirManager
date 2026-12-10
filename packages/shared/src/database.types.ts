@@ -650,6 +650,9 @@ isOneToOne: false
 "resolve_conflict":
 { Args: { "p_entry_id": string,"p_new_start"?: string }; Returns: Database["public"]['Enums']["entry_status"]
                            },
+"run_light_automation":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "school_time_overlaps":
 { Args: { "p_facility_id": string,"p_period": unknown }; Returns: boolean
                            },
