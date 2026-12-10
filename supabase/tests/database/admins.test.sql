@@ -1,7 +1,7 @@
 -- D5: zaproszenia i zarządzanie administratorami szkół.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(15);
 
 create function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare v_id uuid;
@@ -63,6 +63,16 @@ select results_eq(
 select public.assign_school_admin('aaaaaaaa-0000-4000-8000-000000000099', 'bbbbbbbb-0000-4000-8000-000000000001');
 select is((select array_agg(school_id) from public.school_admins where user_id = 'aaaaaaaa-0000-4000-8000-000000000099'),
           array['bbbbbbbb-0000-4000-8000-000000000001']::uuid[], 'przepięcie admina do innej szkoły');
+
+select throws_ok($$select * from public.create_admin_invitation('dyrektor.b@demo.pl', 'bbbbbbbb-0000-4000-8000-000000000002')$$,
+                 'P0001', 'To konto jest zablokowane.', 'zaproszenie nie zdejmuje blokady');
+reset role;
+insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
+values ('00000000-0000-0000-0000-000000000000', 'aaaaaaaa-0000-4000-8000-000000000097', 'authenticated', 'authenticated',
+        'podszywacz@demo.pl', '{}'::jsonb, now(), now());
+select pg_temp.login('mosir@demo.pl');
+select throws_ok($$select * from public.create_admin_invitation('podszywacz@demo.pl', 'bbbbbbbb-0000-4000-8000-000000000001')$$,
+                 'P0001', null, 'konto z niepotwierdzonym e-mailem nie zostaje dyrektorem');
 
 select pg_temp.login('dyrektor.b@demo.pl');
 select throws_ok($$select * from public.preview_school_block('cccccccc-0000-4000-8000-000000000004', now() + interval '10 days', now() + interval '10 days 1 hour')$$,

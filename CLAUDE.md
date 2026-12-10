@@ -216,7 +216,7 @@ Błędy: `error.message` jest po polsku i gotowe do pokazania w UI; `error.code`
 | `add_school_block(p_facility_id, p_start, p_end, p_reason, p_emergency = false)` | admin szkoły obiektu / super_admin | `[{ block_id, displaced }]`; zwykła ≥ 72 h wcześniej, awaryjna od razu; PAID → TO_RESCHEDULE + kod unieważniony + powiadomienie, PENDING → CANCELLED |
 | `add_operator_block(p_facility_id, p_start, p_end, p_reason)` | super_admin | `[{ block_id, displaced }]`; nie może wchodzić w czas szkoły |
 | `resolve_conflict(p_entry_id, p_new_start = null)` | właściciel | `'PAID'` (przeniesienie, ta sama długość, nowy kod) albo `'REFUNDED'` (null = zwrot) |
-| `create_admin_invitation(p_email, p_school_id)` | super_admin | `[{ invitation_id, existing_user }]`; `existing_user = false` → route handler (service role) woła `auth.admin.generateLink({ type: 'invite', email })` i pokazuje link; `true` → konto od razu przypięte, link niepotrzebny |
+| `create_admin_invitation(p_email, p_school_id)` | super_admin | `[{ invitation_id, existing_user }]`; istniejące konto tylko z potwierdzonym e-mailem i niezablokowane; `existing_user = false` → route handler (service role) woła `auth.admin.generateLink({ type: 'invite', email })` i pokazuje link; `true` → konto od razu przypięte, link niepotrzebny |
 | `list_school_admins()` | super_admin | `[{ user_id, email, display_name, status: 'invited'/'active'/'blocked', school_ids, school_names }]` |
 | `assign_school_admin(p_user_id, p_school_id, p_replace = true)` | super_admin | void; `p_replace` odpina od pozostałych szkół |
 | `block_school_admin(p_user_id)` | super_admin | void; odpina od szkół + `blocked_at`; ban logowania robi route handler (`auth.admin.updateUserById(id, { ban_duration })`) |
