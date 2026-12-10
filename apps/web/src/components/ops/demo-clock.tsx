@@ -38,7 +38,8 @@ export function DemoClock({ onChanged }: { onChanged?: () => void }) {
     ]);
     if (now.error) throw new Error(now.error.message);
     if (setting.error) throw new Error(setting.error.message);
-    if (typeof setting.data.value !== 'string') throw new Error('Nieprawidłowy offset zegara demo w settings.');
+    if (typeof setting.data.value !== 'string')
+      throw new Error('Nieprawidłowy offset zegara demo w settings.');
     setClock({
       appNowMs: new Date(now.data).getTime(),
       offsetSeconds: parsePgIntervalSeconds(setting.data.value),
@@ -75,7 +76,8 @@ export function DemoClock({ onChanged }: { onChanged?: () => void }) {
     try {
       const targetMs = warsawLocalToDate(target).getTime();
       // Realne „teraz” według zegara bazy, a nie przeglądarki – brak błędu z rozjechanych zegarów.
-      const realNowMs = clock.appNowMs - clock.offsetSeconds * 1000 + (performance.now() - clock.fetchedAt);
+      const realNowMs =
+        clock.appNowMs - clock.offsetSeconds * 1000 + (performance.now() - clock.fetchedAt);
       void apply((targetMs - realNowMs) / 1000);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -86,10 +88,12 @@ export function DemoClock({ onChanged }: { onChanged?: () => void }) {
   const offsetLabel = clock ? formatOffset(clock.offsetSeconds) : '…';
 
   return (
-    <section className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-zinc-900">
+    <section className="rounded-xl border border-border bg-muted p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-amber-800">Zegar demo</h2>
-        <span className="text-xs text-amber-800">przesunięcie: {offsetLabel}</span>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          Zegar demo
+        </h2>
+        <span className="text-xs text-muted-foreground">przesunięcie: {offsetLabel}</span>
       </div>
       <p className="mt-1 font-mono text-2xl font-bold tabular-nums">
         {displayMs === null ? 'Ładowanie…' : formatDateTime(new Date(displayMs).toISOString())}
@@ -99,7 +103,7 @@ export function DemoClock({ onChanged }: { onChanged?: () => void }) {
           type="button"
           disabled={!clock || busy}
           onClick={() => clock && void apply(clock.offsetSeconds + 15 * 60)}
-          className="rounded-md bg-amber-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-50"
+          className="ops-primary"
         >
           +15 min
         </button>
@@ -109,15 +113,16 @@ export function DemoClock({ onChanged }: { onChanged?: () => void }) {
           value={target}
           onChange={(e) => setTarget(e.target.value)}
           onFocus={() => {
-            if (!target && displayMs !== null) setTarget(toWarsawLocalInput(new Date(displayMs).toISOString()));
+            if (!target && displayMs !== null)
+              setTarget(toWarsawLocalInput(new Date(displayMs).toISOString()));
           }}
-          className="rounded-md border border-amber-300 bg-white px-2 py-1 text-sm"
+          className="ops-field"
         />
         <button
           type="button"
           disabled={!clock || busy || !target}
           onClick={jump}
-          className="rounded-md border border-amber-600 px-3 py-1.5 text-sm font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+          className="ops-button"
         >
           Skocz
         </button>
@@ -125,12 +130,12 @@ export function DemoClock({ onChanged }: { onChanged?: () => void }) {
           type="button"
           disabled={!clock || busy}
           onClick={() => void apply(0)}
-          className="rounded-md px-3 py-1.5 text-sm font-medium text-amber-800 underline hover:bg-amber-100 disabled:opacity-50"
+          className="ops-button"
         >
           Reset
         </button>
       </div>
-      {shown && <p className="mt-2 text-sm text-red-700">{shown}</p>}
+      {shown && <p className="mt-2 text-sm text-destructive">{shown}</p>}
     </section>
   );
 }

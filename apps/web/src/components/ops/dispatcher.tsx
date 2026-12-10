@@ -5,7 +5,13 @@ import type { Database } from '@mosir/shared';
 import { createClient } from '@/lib/supabase/client';
 import { formatDateTime, formatShort, formatTime } from '@/lib/ops/time';
 import { DemoClock } from './demo-clock';
-import { ACCESS_MODE_LABEL, DEVICE_KIND_LABEL, fetchFacilities, LOCK_KINDS, type OpsFacility } from './facilities';
+import {
+  ACCESS_MODE_LABEL,
+  DEVICE_KIND_LABEL,
+  fetchFacilities,
+  LOCK_KINDS,
+  type OpsFacility,
+} from './facilities';
 import { usePolling } from './use-polling';
 
 type EventType = Database['public']['Enums']['event_type'];
@@ -29,7 +35,13 @@ type Alert = {
   device: Named;
 };
 type OpsEvent = { id: number; at: string; type: EventType; facility: Named; device: Named };
-type ServiceTask = { id: string; description: string; created_at: string; facility: Named; device: Named };
+type ServiceTask = {
+  id: string;
+  description: string;
+  created_at: string;
+  facility: Named;
+  device: Named;
+};
 type ServiceCode = { pin: string; qr_token: string; valid_to: string };
 
 type Snapshot = {
@@ -55,7 +67,11 @@ const EVENT_LABEL: Record<EventType, string> = {
   BLOCK_CONFLICT: 'Kolizja z blokadą szkoły',
 };
 
-const ALERT_EVENTS: ReadonlySet<EventType> = new Set(['ALERT_BRUTE_FORCE', 'ALERT_BATTERY', 'ALERT_OFFLINE']);
+const ALERT_EVENTS: ReadonlySet<EventType> = new Set([
+  'ALERT_BRUTE_FORCE',
+  'ALERT_BATTERY',
+  'ALERT_OFFLINE',
+]);
 const DENIED_EVENTS: ReadonlySet<EventType> = new Set(['WRONG_CODE', 'OPEN_DENIED']);
 
 /** `["2026-12-15 18:00:00+00","2026-12-15 19:00:00+00")` → [start, end] jako ISO. */
@@ -64,7 +80,8 @@ function parseRange(period: unknown): [string, string] | null {
   const match = /^[[(]"?([^",]+)"?,"?([^",)\]]+)"?[)\]]$/.exec(period);
   if (!match) return null;
   // Postgres: „2026-12-15 18:00:00+00” → ISO „2026-12-15T18:00:00+00:00”
-  const toIso = (pg: string) => new Date(pg.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00')).toISOString();
+  const toIso = (pg: string) =>
+    new Date(pg.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00')).toISOString();
   return [toIso(match[1]), toIso(match[2])];
 }
 
@@ -89,14 +106,18 @@ export function Dispatcher() {
       fetchFacilities(supabase),
       supabase
         .from('calendar_entries')
-        .select('id, facility_id, period, people_count, organizer:profiles!calendar_entries_organizer_id_fkey(display_name)')
+        .select(
+          'id, facility_id, period, people_count, organizer:profiles!calendar_entries_organizer_id_fkey(display_name)',
+        )
         .eq('kind', 'RESERVATION')
         .eq('status', 'PAID')
         // zakres zawiera chwilę app_now() – rezerwacja właśnie trwa
         .filter('period', 'cs', `[${instant},${instant}]`),
       supabase
         .from('alerts')
-        .select('id, facility_id, type, status, created_at, facility:facilities(name), device:devices(name)')
+        .select(
+          'id, facility_id, type, status, created_at, facility:facilities(name), device:devices(name)',
+        )
         .in('status', ['OPEN', 'ACK'])
         .order('created_at', { ascending: false }),
       supabase
@@ -152,7 +173,9 @@ export function Dispatcher() {
 
   function issueServiceCode(facility: OpsFacility) {
     return run(`code-${facility.id}`, async () => {
-      const { data, error } = await supabase.rpc('issue_service_code', { p_facility_id: facility.id });
+      const { data, error } = await supabase.rpc('issue_service_code', {
+        p_facility_id: facility.id,
+      });
       if (error) throw new Error(error.message);
       const code = data[0];
       if (!code) throw new Error('Baza nie zwróciła kodu serwisowego.');
@@ -163,7 +186,10 @@ export function Dispatcher() {
 
   function setAlertStatus(alert: Alert, status: 'ACK' | 'RESOLVED') {
     return run(`alert-${alert.id}`, async () => {
-      const { error } = await supabase.rpc('set_alert_status', { p_alert_id: alert.id, p_status: status });
+      const { error } = await supabase.rpc('set_alert_status', {
+        p_alert_id: alert.id,
+        p_status: status,
+      });
       if (error) throw new Error(error.message);
       return status === 'ACK' ? 'Alert przyjęty.' : 'Alert rozwiązany.';
     });
@@ -181,28 +207,31 @@ export function Dispatcher() {
     return (
       <div className="space-y-4">
         <DemoClock onChanged={load} />
-        <p className="text-zinc-500">{loadError ?? 'Ładowanie pulpitu…'}</p>
+        <p className="text-muted-foreground">{loadError ?? 'Ładowanie pulpitu…'}</p>
       </div>
     );
   }
 
   const openAlertsByFacility = new Map<string, number>();
   for (const a of snapshot.alerts) {
-    if (a.status === 'OPEN') openAlertsByFacility.set(a.facility_id, (openAlertsByFacility.get(a.facility_id) ?? 0) + 1);
+    if (a.status === 'OPEN')
+      openAlertsByFacility.set(a.facility_id, (openAlertsByFacility.get(a.facility_id) ?? 0) + 1);
   }
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <DemoClock onChanged={load} />
         <div className="flex flex-col justify-center gap-2">
           {loadError && (
-            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">Odświeżanie nie powiodło się: {loadError}</p>
+            <p className="rounded-lg status-alert p-3 text-sm">
+              Odświeżanie nie powiodło się: {loadError}
+            </p>
           )}
           {notice && (
             <p
               role="status"
-              className={`rounded-lg p-3 text-sm ${notice.ok ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`}
+              className={`rounded-lg p-3 text-sm ${notice.ok ? 'status-free' : 'status-alert'}`}
             >
               {notice.text}
             </p>
@@ -211,8 +240,13 @@ export function Dispatcher() {
       </div>
 
       <section>
-        <h2 className="mb-3 text-lg font-semibold">Obiekty</h2>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold">
+            Obiekty <span className="text-muted-foreground">/ {snapshot.facilities.length}</span>
+          </h2>
+          <span className="status-pill status-neutral">Odświeżanie co 3 sekundy</span>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
           {snapshot.facilities.map((f) => {
             const current = snapshot.reservations.find((r) => r.facility_id === f.id);
             const range = current ? parseRange(current.period) : null;
@@ -221,22 +255,24 @@ export function Dispatcher() {
             return (
               <article
                 key={f.id}
-                className={`rounded-xl border bg-white p-4 ${openAlerts ? 'border-red-400 ring-2 ring-red-200' : 'border-zinc-200'}`}
+                className={`overflow-hidden rounded-xl border bg-card p-4 ${openAlerts ? 'border-destructive' : 'border-border'}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h3 className="font-semibold">{f.name}</h3>
-                    <p className="text-xs text-zinc-500">{ACCESS_MODE_LABEL[f.access_mode]}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {ACCESS_MODE_LABEL[f.access_mode]}
+                    </p>
                   </div>
                   {openAlerts > 0 && (
-                    <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">
+                    <span className="rounded-full status-alert px-2 py-0.5 text-xs font-semibold text-white">
                       {openAlerts} {openAlerts === 1 ? 'alert' : 'alerty'}
                     </span>
                   )}
                 </div>
 
                 <p
-                  className={`mt-3 rounded-md px-3 py-2 text-sm ${current ? 'bg-blue-50 text-blue-900' : 'bg-zinc-50 text-zinc-500'}`}
+                  className={`mt-3 rounded-md px-3 py-2 text-sm ${current ? 'status-paid' : 'status-neutral'}`}
                 >
                   {current ? (
                     <>
@@ -252,22 +288,30 @@ export function Dispatcher() {
 
                 <ul className="mt-3 space-y-1.5">
                   {f.devices.map((d) => (
-                    <li key={d.id} className="flex items-center justify-between gap-2 text-sm">
+                    <li
+                      key={d.id}
+                      className="flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
                       <span className="flex items-center gap-2">
                         <span
-                          className={`h-2.5 w-2.5 shrink-0 rounded-full ${d.online ? 'bg-green-500' : 'bg-red-500'}`}
+                          className={`h-2.5 w-2.5 shrink-0 rounded-full ${d.online ? 'bg-primary' : 'bg-destructive'}`}
                           title={d.online ? 'online' : 'offline'}
                         />
                         <span>
                           {d.name}
-                          <span className="text-zinc-400"> · {DEVICE_KIND_LABEL[d.kind]}</span>
-                          {!d.online && <span className="font-semibold text-red-600"> · offline</span>}
+                          <span className="text-muted-foreground">
+                            {' '}
+                            · {DEVICE_KIND_LABEL[d.kind]}
+                          </span>
+                          {!d.online && (
+                            <span className="font-semibold text-destructive"> · offline</span>
+                          )}
                         </span>
                       </span>
                       <span className="flex items-center gap-2">
                         {d.battery_pct !== null && (
                           <span
-                            className={`font-mono text-xs ${d.battery_pct < 20 ? 'font-bold text-red-600' : 'text-zinc-500'}`}
+                            className={`font-mono text-xs ${d.battery_pct < 20 ? 'font-bold text-destructive' : 'text-muted-foreground'}`}
                           >
                             {d.battery_pct}%
                           </span>
@@ -277,7 +321,7 @@ export function Dispatcher() {
                             type="button"
                             disabled={busyKey !== null}
                             onClick={() => void remoteOpen(d.id, d.name)}
-                            className="rounded border border-zinc-300 px-2 py-0.5 text-xs hover:bg-zinc-100 disabled:opacity-50"
+                            className="ops-button"
                           >
                             Otwórz zdalnie
                           </button>
@@ -285,27 +329,34 @@ export function Dispatcher() {
                       </span>
                     </li>
                   ))}
-                  {f.devices.length === 0 && <li className="text-sm text-zinc-400">Brak urządzeń.</li>}
+                  {f.devices.length === 0 && (
+                    <li className="text-sm text-muted-foreground">Brak urządzeń.</li>
+                  )}
                 </ul>
 
-                <div className="mt-3 border-t border-zinc-100 pt-3">
+                <div className="mt-3 border-t border-border pt-3">
                   <button
                     type="button"
                     disabled={busyKey !== null}
                     onClick={() => void issueServiceCode(f)}
-                    className="rounded-md bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-700 disabled:opacity-50"
+                    className="ops-primary w-full"
                   >
                     Wydaj kod serwisowy (30 min)
                   </button>
                   {code && (
-                    <div className="mt-2 rounded-md bg-amber-50 p-2 text-xs">
+                    <div className="mt-2 rounded-md status-pending p-2 text-xs">
                       <p>
-                        PIN: <span className="font-mono text-base font-bold tracking-widest">{code.pin}</span>
+                        PIN:{' '}
+                        <span className="font-mono text-base font-bold tracking-widest">
+                          {code.pin}
+                        </span>
                       </p>
                       <p className="break-all">
                         Token QR: <span className="font-mono">{code.qr_token}</span>
                       </p>
-                      <p className="text-zinc-500">Ważny do {formatDateTime(code.valid_to)}</p>
+                      <p className="text-muted-foreground">
+                        Ważny do {formatDateTime(code.valid_to)}
+                      </p>
                     </div>
                   )}
                 </div>
@@ -316,18 +367,18 @@ export function Dispatcher() {
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section>
+        <section className="panel">
           <h2 className="mb-3 text-lg font-semibold">Alerty ({snapshot.alerts.length})</h2>
           <ul className="space-y-2">
             {snapshot.alerts.map((a) => (
               <li
                 key={a.id}
-                className={`rounded-lg border p-3 text-sm ${a.status === 'OPEN' ? 'border-red-300 bg-red-50' : 'border-zinc-200 bg-white'}`}
+                className={`rounded-lg border p-3 text-sm ${a.status === 'OPEN' ? 'status-alert border-border' : 'border-border bg-card'}`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-semibold">{EVENT_LABEL[a.type]}</p>
-                    <p className="text-zinc-600">
+                    <p className="text-muted-foreground">
                       {a.facility?.name}
                       {a.device && ` · ${a.device.name}`} · {formatShort(a.created_at)}
                       {a.status === 'ACK' && ' · przyjęty'}
@@ -339,16 +390,16 @@ export function Dispatcher() {
                         type="button"
                         disabled={busyKey !== null}
                         onClick={() => void setAlertStatus(a, 'ACK')}
-                        className="rounded border border-zinc-400 bg-white px-2 py-1 text-xs hover:bg-zinc-100 disabled:opacity-50"
+                        className="ops-button"
                       >
-                        Przyjmij (ACK)
+                        Potwierdź
                       </button>
                     )}
                     <button
                       type="button"
                       disabled={busyKey !== null}
                       onClick={() => void setAlertStatus(a, 'RESOLVED')}
-                      className="rounded bg-zinc-900 px-2 py-1 text-xs text-white hover:bg-zinc-700 disabled:opacity-50"
+                      className="ops-primary"
                     >
                       Rozwiąż
                     </button>
@@ -356,19 +407,23 @@ export function Dispatcher() {
                 </div>
               </li>
             ))}
-            {snapshot.alerts.length === 0 && <li className="text-sm text-zinc-500">Brak otwartych alertów.</li>}
+            {snapshot.alerts.length === 0 && (
+              <li className="text-sm text-muted-foreground">Brak otwartych alertów.</li>
+            )}
           </ul>
 
-          <h2 className="mb-3 mt-6 text-lg font-semibold">Zadania serwisu ({snapshot.tasks.length})</h2>
+          <h2 className="mb-3 mt-6 text-lg font-semibold">
+            Zadania serwisu ({snapshot.tasks.length})
+          </h2>
           <ul className="space-y-2">
             {snapshot.tasks.map((t) => (
               <li
                 key={t.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white p-3 text-sm"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 text-sm"
               >
                 <div>
                   <p className="font-medium">{t.description}</p>
-                  <p className="text-zinc-500">
+                  <p className="text-muted-foreground">
                     {t.facility?.name}
                     {t.device && ` · ${t.device.name}`} · {formatShort(t.created_at)}
                   </p>
@@ -377,38 +432,48 @@ export function Dispatcher() {
                   type="button"
                   disabled={busyKey !== null}
                   onClick={() => void completeTask(t)}
-                  className="rounded bg-zinc-900 px-2 py-1 text-xs text-white hover:bg-zinc-700 disabled:opacity-50"
+                  className="ops-primary"
                 >
                   Zamknij zadanie
                 </button>
               </li>
             ))}
-            {snapshot.tasks.length === 0 && <li className="text-sm text-zinc-500">Brak zadań do zrobienia.</li>}
+            {snapshot.tasks.length === 0 && (
+              <li className="text-sm text-muted-foreground">Brak zadań do zrobienia.</li>
+            )}
           </ul>
         </section>
 
-        <section>
-          <h2 className="mb-3 text-lg font-semibold">Ostatnie zdarzenia</h2>
-          <ol className="divide-y divide-zinc-100 rounded-lg border border-zinc-200 bg-white text-sm">
+        <section className="panel">
+          <h2 className="mb-3 text-lg font-semibold">Log zdarzeń</h2>
+          <ol className="divide-y divide-border rounded-lg border border-border bg-card text-sm">
             {snapshot.events.map((e) => (
               <li key={e.id} className="flex gap-3 px-3 py-2">
-                <span className="w-28 shrink-0 font-mono text-xs text-zinc-500">{formatShort(e.at)}</span>
+                <span className="w-28 shrink-0 font-mono text-xs text-muted-foreground">
+                  {formatShort(e.at)}
+                </span>
                 <span className="min-w-0">
                   <span
                     className={`font-medium ${
-                      ALERT_EVENTS.has(e.type) ? 'text-red-700' : DENIED_EVENTS.has(e.type) ? 'text-orange-700' : ''
+                      ALERT_EVENTS.has(e.type)
+                        ? 'text-destructive'
+                        : DENIED_EVENTS.has(e.type)
+                          ? 'text-[var(--status-pending-fg)]'
+                          : ''
                     }`}
                   >
                     {EVENT_LABEL[e.type]}
                   </span>
-                  <span className="block text-xs text-zinc-500">
+                  <span className="block text-xs text-muted-foreground">
                     {e.facility?.name ?? '–'}
                     {e.device && ` · ${e.device.name}`}
                   </span>
                 </span>
               </li>
             ))}
-            {snapshot.events.length === 0 && <li className="px-3 py-2 text-zinc-500">Brak zdarzeń.</li>}
+            {snapshot.events.length === 0 && (
+              <li className="px-3 py-2 text-muted-foreground">Brak zdarzeń.</li>
+            )}
           </ol>
         </section>
       </div>
