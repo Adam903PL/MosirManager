@@ -23,6 +23,7 @@
 | D5  | Zaproszenia adminów: przyjęcie zaproszenia → rola + szkoła; blokada / przepięcie admina                                       | rola     | Claude #1 | ✅   |
 | D6  | (stretch) światło ON/OFF wokół rezerwacji                                                                                     | S8       |           |      |
 | D7  | (stretch) serie klubu `create_series`                                                                                         | S4       |           |      |
+| D8 | Poprawki audytu DB: lockout/QR, zwroty, horyzont, scalanie i zdejmowanie blokad, niezależne testy | S2 S3 S6 | Codex (task_667a106553c7) | ✅ 149 testów pgTAP |
 
 ## Web A (Codex)
 

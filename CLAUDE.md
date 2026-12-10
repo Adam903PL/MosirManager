@@ -181,7 +181,7 @@ settings(key text pk, value jsonb)   -- m.in. demo_time_offset
 | Funkcja | Kto | Co robi |
 |---|---|---|
 | `app_now()` | wszyscy | `now() + demo_time_offset`. **Nigdzie nie używamy gołego `now()`.** |
-| `expire_pending()` | system | PENDING z `expires_at < app_now()` → EXPIRED (+ payment EXPIRED). Wołane leniwie w każdej funkcji poniżej, przez pg_cron co minutę i przez przycisk zegara demo. |
+| `expire_pending()` | system | PENDING z `expires_at <= app_now()` → EXPIRED (+ payment EXPIRED); TO_RESCHEDULE z początkiem `<= app_now()` → REFUNDED (+ payment REFUNDED, kod unieważniony, powiadomienie o zwrocie). Wołane leniwie, przez pg_cron co minutę i przez zegar demo. |
 | `get_availability(facility, from, to)` | authenticated | wolne sloty 60 min w oknie operatora minus wpisy kalendarza. |
 | `create_reservation(facility, start, hours, people)` | user | `pg_advisory_xact_lock(facility)`, `expire_pending()`, walidacje (okno operatora, nie w czasie szkoły, people ≤ capacity, **max 2 PENDING na użytkownika**), insert PENDING z `expires_at = app_now() + 15 min`, payment PENDING. Zwraca `expires_at` i `server_now`. Kolizja → błąd 23P01 → komunikat „termin właśnie zajęty”. |
 | `create_series(facility, weekdays, start_time, end_time, from, to, people)` | user | generuje wystąpienia w strefie `Europe/Warsaw`, pomija kolizje i zwraca listę pominiętych; jedna płatność za serię. (stretch) |
@@ -204,22 +204,23 @@ Błędy: `error.message` jest po polsku i gotowe do pokazania w UI; `error.code`
 
 | RPC | Kto | Zwraca |
 |---|---|---|
-| `get_availability(p_facility_id, p_from, p_to)` | authenticated | `[{ slot_start, slot_end }]` – wolne sloty 60 min, zakres ≤ 31 dni |
-| `create_reservation(p_facility_id, p_start, p_hours, p_people)` | authenticated | `[{ entry_id, payment_id, amount_pln, expires_at, server_now }]` |
+| `get_availability(p_facility_id, p_from, p_to)` | authenticated | `[{ slot_start, slot_end }]` – wolne sloty 60 min, zakres zapytania ≤ 31 dni; oferuje starty najwyżej 21 dni od `app_now()` |
+| `create_reservation(p_facility_id, p_start, p_hours, p_people)` | authenticated | `[{ entry_id, payment_id, amount_pln, expires_at, server_now }]`; start najwyżej 21 dni od `app_now()` (dalej: „Rezerwować można najwyżej 21 dni do przodu.”) |
 | `confirm_payment(p_payment_id, p_provider_tx_id)` | **service_role** (route handler `/pay`) | `[{ payment_status, entry_id }]` – `PAID` albo `REFUNDED` (po wygaśnięciu) |
 | `cancel_reservation(p_entry_id)` | właściciel / super_admin | `'CANCELLED'` (PAID → zwrot, kody unieważnione) |
 | `validate_access(p_device_id, p_device_secret, p_code)` | anon/authenticated | `[{ granted, reason }]` – sekret urządzenia czyta serwer Next z `device_secrets` przez `admin.ts` |
 | `set_demo_time(p_offset interval)` | super_admin | nowe `app_now()`; „+15 min” = obecny offset + 15 min, reset = `'0'` |
-| `expire_pending()` | authenticated (+ pg_cron co minutę) | liczba wygaszonych |
+| `expire_pending()` | authenticated / system (+ pg_cron co minutę) | liczba zmienionych rezerwacji: wygasłe PENDING + automatycznie zwrócone TO_RESCHEDULE; zwrot i powiadomienie wykonywane raz |
 | `report_device_status(p_device_id, p_device_secret, p_battery_pct, p_online)` | anon/authenticated (symulator) | `[{ alert_type, alert_id }]` – nowe alerty (bateria < 20% → alert + zadanie serwisu; offline → alert) |
 | `remote_open(p_device_id, p_reason?)` | super_admin | id zdarzenia `REMOTE_OPEN`; zamek offline → błąd z instrukcją (kod serwisowy / klucz) |
 | `issue_service_code(p_facility_id, p_minutes = 30)` | super_admin | `[{ credential_id, pin, qr_token, valid_to }]` |
 | `set_alert_status(p_alert_id, p_status)` | super_admin | `'ACK'` / `'RESOLVED'` |
 | `complete_service_task(p_task_id)` | super_admin | void; rozwiązuje też alert zadania |
 | `preview_school_block(p_facility_id, p_start, p_end)` | admin szkoły obiektu / super_admin | `[{ entry_id, starts_at, ends_at, status, people_count }]` – kolidujące rezerwacje, bez zmian w danych |
-| `add_school_block(p_facility_id, p_start, p_end, p_reason, p_emergency = false)` | admin szkoły obiektu / super_admin | `[{ block_id, displaced }]`; zwykła ≥ 72 h wcześniej, awaryjna od razu; PAID → TO_RESCHEDULE + kod unieważniony + powiadomienie, PENDING → CANCELLED |
+| `add_school_block(p_facility_id, p_start, p_end, p_reason, p_emergency = false)` | admin szkoły obiektu / super_admin | `[{ block_id, displaced }]`; zwykła ≥ 72 h wcześniej, awaryjna od razu; nachodzące aktywne SCHOOL_BLOCK scalane do sumy okresów, stare CANCELLED; OPERATOR_BLOCK nadal koliduje błędem; PAID → TO_RESCHEDULE + kod unieważniony + powiadomienie, PENDING → CANCELLED |
+| `remove_school_block(p_block_id)` | admin szkoły obiektu / super_admin | void; tylko aktywny SCHOOL_BLOCK z końcem w przyszłości → CANCELLED + audit_log (także dla dyrektora); nie przywraca przesuniętych rezerwacji ani kodów |
 | `add_operator_block(p_facility_id, p_start, p_end, p_reason)` | super_admin | `[{ block_id, displaced }]`; nie może wchodzić w czas szkoły |
-| `resolve_conflict(p_entry_id, p_new_start = null)` | właściciel | `'PAID'` (przeniesienie, ta sama długość, nowy kod) albo `'REFUNDED'` (null = zwrot) |
+| `resolve_conflict(p_entry_id, p_new_start = null)` | właściciel | `'PAID'` (przeniesienie, ta sama długość, nowy kod, start najwyżej za 21 dni) albo `'REFUNDED'` (null = zwrot); po automatycznym zwrocie nie można przywrócić rezerwacji |
 | `create_admin_invitation(p_email, p_school_id)` | super_admin | `[{ invitation_id, existing_user }]`; istniejące konto tylko gdy już jest dyrektorem i nie jest zablokowane (konto mieszkańca → błąd); `existing_user = false` → route handler (service role) woła `auth.admin.generateLink({ type: 'invite', email })` i pokazuje link; `true` → konto od razu przypięte, link niepotrzebny |
 | `list_school_admins()` | super_admin | `[{ user_id, email, display_name, status: 'invited'/'active'/'blocked', school_ids, school_names }]` |
 | `assign_school_admin(p_user_id, p_school_id, p_replace = true)` | super_admin | void; `p_replace` odpina od pozostałych szkół |
@@ -227,13 +228,14 @@ Błędy: `error.message` jest po polsku i gotowe do pokazania w UI; `error.code`
 
 Mock bramki: „Zapłać” → route handler → `confirm_payment`; „Anuluj” → nic nie robi (S2: rezerwacja wygaśnie po 15 min).
 Odczyty bez RPC (RLS): `facilities`, `operator_hours`, `access_paths`+`devices`, moje `calendar_entries`/`payments`/`access_credentials`, `notifications`, `settings`.
-Zamek: każdy nieważny kod → „Nieprawidłowy kod.” (bez zdradzania, czy PIN istnieje); 5 nieudanych prób na obiekcie w 10 min → alert + lockout całego obiektu do końca okna (komunikat „Zbyt wiele błędnych prób…”).
+Zamek: każdy nieważny kod → „Nieprawidłowy kod.” (bez zdradzania, czy PIN istnieje); 5 nieudanych prób na obiekcie w oknie `(app_now() - 10 min, app_now()]` → alert + lockout PIN-ów (komunikat „Zbyt wiele błędnych prób…”). Zdarzenia z przyszłości po cofnięciu zegara nie są liczone. Ważny losowy token QR BOOKING/SERIES/SERVICE nadal działa w lockoucie (pełna walidacja czasu, opłacenia, ścieżki i unieważnienia); każdy PIN, także serwisowy, jest blokowany. Odrzucone próby podczas lockoutu nadal podtrzymują licznik.
 Powiadomienia: tabela `notifications` (RLS: własne; `read_at` można ustawić). Propozycje przeniesienia w mobile: `get_availability` dla tego obiektu.
 Rolę dyrektora dostaje tylko konto utworzone linkiem zaproszenia (`invited_at`), nie samodzielna rejestracja.
 Jeszcze NIE ma: `create_series` (S4).
 
 ### Reguły czasu i kodów
 - Sloty 60 min od pełnej godziny, rezerwacja 1–3 h. Strefa czasowa: **Europe/Warsaw** (uwaga na DST 28.03.2027).
+- Horyzont startu rezerwacji i przeniesienia: 21 dni od `app_now()` (włącznie); dostępność stosuje ten sam limit.
 - Okno operatora (seed): pn–pt 16:00–22:00, sob–nd 8:00–22:00. Czas szkoły (seed): pn–pt 7:30–16:00 jako SCHOOL_BLOCK.
 - Kod generowany **dopiero po opłaceniu**. Ważny od 10 min przed startem do końca rezerwacji.
 - Kod serii (S4) przypisany do `series_id`: `validate_access` sprawdza, czy teraz trwa opłacone wystąpienie.
@@ -338,7 +340,7 @@ OAuth Google/Apple (następny krok), integracja z ESOK i kołowrotami basenu, Ap
   - Orlik nr 2 – `SELF_SERVICE`, capacity 30, 80 zł/h, **kłódka z baterią 18%** (pod S7).
   - Sala gimnastyczna SP A – `SELF_SERVICE_PATH`, capacity 40, 120 zł/h, ścieżka: DOOR_READER wejście boczne → ALARM_ZONE → DOOR_READER szatnia → DOOR_READER sala.
   - Sala gimnastyczna SP B – `STAFFED`, capacity 40, 120 zł/h.
-  - Basen przyszkolny – `STAFFED`, capacity 6 (tor), 60 zł/h, TURNSTILE.
+  - Basen przyszkolny – `STAFFED`, capacity 6 (cały basen w MVP; tory to następny krok), 60 zł/h, TURNSTILE.
 - Okna operatora i blokady szkolne pn–pt 7:30–16:00 na najbliższe 4 tygodnie.
 - Konta (hasło demo w README):
   - `mosir@demo.pl` – super_admin
@@ -429,6 +431,7 @@ Podział na 3 strumienie po skończeniu migracji: **DB** (RPC, RLS, testy) · **
 - Makieta Astry (`docs/design/makieta-ui.html`) wyznacza kierunek UI web i mobile: jasny, ciepły motyw, ciemna zieleń i modele izometryczne.
 - Tokeny kolorów i dane modeli SVG są wspólne w `@mosir/shared`; renderery web i native korzystają z tych samych danych.
 - Publiczny landing działa pod `/` i prowadzi do paneli; aplikacja mieszkańca działa w Expo, z Expo Web jako planem B.
+- Audyt DB: limit startu 21 dni ogranicza sprzedaż do pokrytego harmonogramem okresu; nierozwiązane kolizje są automatycznie zwracane w chwili początku. Zdjęcie scalonej blokady anuluje cały scalony wpis i nie odtwarza poprzednich blokad ani rezerwacji.
 - _(dopisuj kolejne decyzje tutaj)_
 
 ---
