@@ -65,15 +65,15 @@ export function BlockForm({ facilityId }: { facilityId: string }) {
     }
   }
   return (
-    <details className="rounded-lg border p-5">
-      <summary className="cursor-pointer font-semibold">Dodaj blokadę szkoły</summary>
+    <details open className="panel">
+      <summary className="cursor-pointer font-semibold">Nowa blokada szkoły</summary>
       <form
         onSubmit={submit}
         onChange={() => {
           setPreview(null);
           setMessage('');
         }}
-        className="mt-5 max-w-xl"
+        className="mt-5"
       >
         <FieldGroup>
           <p className="text-sm text-muted-foreground">
@@ -103,7 +103,10 @@ export function BlockForm({ facilityId }: { facilityId: string }) {
             Blokada awaryjna
           </label>
           {preview !== null && (
-            <section aria-live="polite">
+            <section
+              aria-live="polite"
+              className="status-pending rounded-lg border-l-4 border-current p-3"
+            >
               <h2 className="font-semibold">Podgląd kolizji: {preview.length}</h2>
               <p className="text-sm">
                 Opłacone rezerwacje będą wymagać przeniesienia lub zwrotu; ich kody zostaną
@@ -111,7 +114,7 @@ export function BlockForm({ facilityId }: { facilityId: string }) {
               </p>
               <ul className="mt-2 flex flex-col gap-2">
                 {preview.map((entry) => (
-                  <li key={entry.entry_id} className="rounded border p-2 text-sm">
+                  <li key={entry.entry_id} className="rounded border border-current/25 p-2 text-sm">
                     {warsawDate(entry.starts_at)} – {warsawDate(entry.ends_at)} ·{' '}
                     {entry.status === 'PAID' ? 'Opłacona' : 'Oczekująca'} · {entry.people_count}{' '}
                     osób

@@ -72,17 +72,13 @@ async function SchoolCalendar({ searchParams }: SchoolPageProps) {
   return (
     <section className="flex flex-col gap-6">
       <div>
-        <p className="text-sm text-muted-foreground">Panel szkoły · Europe/Warsaw</p>
-        <h1 className="text-3xl font-semibold">Kalendarz obiektu</h1>
+        <p className="eyebrow mb-2">Panel szkoły / Europe/Warsaw</p>
+        <h1 className="text-3xl font-bold sm:text-4xl">Kalendarz tygodnia</h1>
       </div>
       <form className="flex flex-wrap items-end gap-3" action="/school">
         <label className="flex flex-col gap-2 text-sm">
           Obiekt
-          <select
-            name="facility"
-            defaultValue={facility.id}
-            className="rounded-lg border bg-background p-2"
-          >
+          <select name="facility" defaultValue={facility.id} className="ops-field">
             {facilities?.map((row) => (
               <option key={row.id} value={row.id}>
                 {row.name}
@@ -91,110 +87,123 @@ async function SchoolCalendar({ searchParams }: SchoolPageProps) {
           </select>
         </label>
         <input type="hidden" name="week" value={week} />
-        <button className="rounded-lg border px-4 py-2 text-sm" type="submit">
+        <button className="ops-button" type="submit">
           Pokaż
         </button>
       </form>
-      <BlockForm key={facility.id} facilityId={facility.id} />
+
       <nav
         aria-label="Wybór tygodnia"
         className="flex flex-wrap items-center justify-between gap-3"
       >
-        <Link className="underline" href={href(shiftDay(week, -7))}>
+        <Link className="ops-button" href={href(shiftDay(week, -7))}>
           ← Poprzedni tydzień
         </Link>
         <strong>
           {days[0]} – {days[6]}
         </strong>
-        <Link className="underline" href={href(shiftDay(week, 7))}>
+        <Link className="ops-button" href={href(shiftDay(week, 7))}>
           Następny tydzień →
         </Link>
       </nav>
-      <p className="text-sm text-muted-foreground">
-        Szary: czas szkoły · Zielony: opłacona rezerwacja · Bursztynowy: oczekuje na płatność ·
-        Różowy: blokada operatora
-      </p>
-      <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full min-w-240 border-collapse text-sm">
-          <caption className="sr-only">
-            {facility.name}, tydzień od {week}
-          </caption>
-          <thead>
-            <tr className="bg-muted">
-              <th scope="col" className="p-3">
-                Godzina
-              </th>
-              {days.map((day) => (
-                <th scope="col" key={day} className="p-3">
-                  {new Intl.DateTimeFormat('pl-PL', {
-                    weekday: 'short',
-                    day: 'numeric',
-                    month: 'numeric',
-                    timeZone: 'UTC',
-                  }).format(new Date(`${day}T12:00Z`))}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {Array.from({ length: 15 }, (_, index) => index + 7).map((hour) => (
-              <tr key={hour}>
-                <th scope="row" className="border-t p-3 font-normal tabular-nums">
-                  {hour}:00–{hour + 1}:00
-                </th>
-                {days.map((day, index) => {
-                  const start = warsawInstant(day, hour).getTime();
-                  const end = warsawInstant(day, hour + 1).getTime();
-                  const matches =
-                    entries?.filter((entry) => {
-                      const bounds = periodBounds(entry.period);
-                      return bounds && bounds[0].getTime() < end && bounds[1].getTime() > start;
-                    }) || [];
-                  const operator = hours?.find((row) => row.weekday === index + 1);
-                  const available =
-                    operator &&
-                    operator.open_time <= `${String(hour).padStart(2, '0')}:00:00` &&
-                    operator.close_time >= `${String(hour + 1).padStart(2, '0')}:00:00`;
-                  return (
-                    <td key={day} className="h-16 border-l border-t p-1 align-top">
-                      {matches.length ? (
-                        matches.map((entry) => (
-                          <div
-                            key={entry.id}
-                            title={entry.reason || undefined}
-                            className={cn(
-                              'rounded p-2 text-xs',
-                              entry.kind === 'SCHOOL_BLOCK'
-                                ? 'bg-zinc-200 text-zinc-900'
-                                : entry.kind === 'OPERATOR_BLOCK'
-                                  ? 'bg-rose-100 text-rose-950'
-                                  : entry.status === 'PAID'
-                                    ? 'bg-emerald-100 text-emerald-950'
-                                    : 'bg-amber-100 text-amber-950',
-                            )}
-                          >
-                            {entry.kind === 'SCHOOL_BLOCK'
-                              ? 'Czas szkoły'
-                              : entry.kind === 'OPERATOR_BLOCK'
-                                ? 'Blokada MOSiR'
-                                : entry.status === 'PAID'
-                                  ? 'Opłacona'
-                                  : 'Oczekuje na płatność'}
-                            {entry.reason && <span className="block">{entry.reason}</span>}
-                          </div>
-                        ))
-                      ) : (
-                        <span className="block p-2 text-xs text-muted-foreground">
-                          {available ? 'Wolne' : 'Poza godzinami operatora'}
-                        </span>
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 space-y-3">
+          <div aria-label="Legenda kalendarza" className="flex flex-wrap gap-2">
+            <span className="status-pill status-school">Czas szkoły</span>
+            <span className="status-pill status-paid">Opłacona</span>
+            <span className="status-pill status-pending">Czeka na płatność</span>
+            <span className="status-pill status-alert">Blokada MOSiR</span>
+            <span className="status-pill status-free">Wolne</span>
+          </div>
+          <div className="overflow-x-auto rounded-xl border bg-card">
+            <table className="w-full min-w-[720px] border-collapse text-sm">
+              <caption className="sr-only">
+                {facility.name}, tydzień od {week}
+              </caption>
+              <thead>
+                <tr className="bg-muted">
+                  <th scope="col" className="p-3">
+                    Godzina
+                  </th>
+                  {days.map((day) => (
+                    <th scope="col" key={day} className="p-3">
+                      {new Intl.DateTimeFormat('pl-PL', {
+                        weekday: 'short',
+                        day: 'numeric',
+                        month: 'numeric',
+                        timeZone: 'UTC',
+                      }).format(new Date(`${day}T12:00Z`))}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: 15 }, (_, index) => index + 7).map((hour) => (
+                  <tr key={hour}>
+                    <th scope="row" className="border-t p-3 font-normal tabular-nums">
+                      {hour}:00–{hour + 1}:00
+                    </th>
+                    {days.map((day, index) => {
+                      const start = warsawInstant(day, hour).getTime();
+                      const end = warsawInstant(day, hour + 1).getTime();
+                      const matches =
+                        entries?.filter((entry) => {
+                          const bounds = periodBounds(entry.period);
+                          return bounds && bounds[0].getTime() < end && bounds[1].getTime() > start;
+                        }) || [];
+                      const operator = hours?.find((row) => row.weekday === index + 1);
+                      const available =
+                        operator &&
+                        operator.open_time <= `${String(hour).padStart(2, '0')}:00:00` &&
+                        operator.close_time >= `${String(hour + 1).padStart(2, '0')}:00:00`;
+                      return (
+                        <td key={day} className="h-14 border-l border-t p-1 align-top">
+                          {matches.length ? (
+                            matches.map((entry) => (
+                              <div
+                                key={entry.id}
+                                title={entry.reason || undefined}
+                                className={cn(
+                                  'rounded p-2 text-xs',
+                                  entry.kind === 'SCHOOL_BLOCK'
+                                    ? 'status-school'
+                                    : entry.kind === 'OPERATOR_BLOCK'
+                                      ? 'status-alert'
+                                      : entry.status === 'PAID'
+                                        ? 'status-paid'
+                                        : 'status-pending',
+                                )}
+                              >
+                                {entry.kind === 'SCHOOL_BLOCK'
+                                  ? 'Czas szkoły'
+                                  : entry.kind === 'OPERATOR_BLOCK'
+                                    ? 'Blokada MOSiR'
+                                    : entry.status === 'PAID'
+                                      ? 'Opłacona'
+                                      : 'Oczekuje na płatność'}
+                                {entry.reason && <span className="block">{entry.reason}</span>}
+                              </div>
+                            ))
+                          ) : (
+                            <span
+                              className={cn(
+                                'block rounded p-2 text-xs',
+                                available ? 'status-free' : 'text-muted-foreground',
+                              )}
+                            >
+                              {available ? 'Wolne' : 'Poza godzinami operatora'}
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <BlockForm key={facility.id} facilityId={facility.id} />
       </div>
     </section>
   );
