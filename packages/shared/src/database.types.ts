@@ -141,14 +141,14 @@ isOneToOne: false
                   ]
                 },"audit_log": {
                   Row: {
-                    "action": string,"actor_id": string | null,"at": string,"id": number,"payload": NonNullable<Json>,"target_id": string | null,"target_type": string | null
+                    "action": string,"actor_id": string | null,"at": string,"id": number,"payload": NonNullable<Json>,"recorded_at": string,"target_id": string | null,"target_type": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "action": string,"actor_id"?: string | null,"at"?: string,"id"?: never,"payload"?: NonNullable<Json>,"target_id"?: string | null,"target_type"?: string | null
+                    "action": string,"actor_id"?: string | null,"at"?: string,"id"?: never,"payload"?: NonNullable<Json>,"recorded_at"?: string,"target_id"?: string | null,"target_type"?: string | null
                   }
                   Update: {
-                    "action"?: string,"actor_id"?: string | null,"at"?: string,"id"?: never,"payload"?: NonNullable<Json>,"target_id"?: string | null,"target_type"?: string | null
+                    "action"?: string,"actor_id"?: string | null,"at"?: string,"id"?: never,"payload"?: NonNullable<Json>,"recorded_at"?: string,"target_id"?: string | null,"target_type"?: string | null
                   }
                   Relationships: [
                     {
@@ -239,14 +239,14 @@ isOneToOne: false
                   ]
                 },"events": {
                   Row: {
-                    "actor_id": string | null,"at": string,"device_id": string | null,"entry_id": string | null,"facility_id": string | null,"id": number,"payload": NonNullable<Json>,"type": Database["public"]['Enums']["event_type"]
+                    "actor_id": string | null,"at": string,"device_id": string | null,"entry_id": string | null,"facility_id": string | null,"id": number,"payload": NonNullable<Json>,"recorded_at": string,"type": Database["public"]['Enums']["event_type"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_id"?: string | null,"at"?: string,"device_id"?: string | null,"entry_id"?: string | null,"facility_id"?: string | null,"id"?: never,"payload"?: NonNullable<Json>,"type": Database["public"]['Enums']["event_type"]
+                    "actor_id"?: string | null,"at"?: string,"device_id"?: string | null,"entry_id"?: string | null,"facility_id"?: string | null,"id"?: never,"payload"?: NonNullable<Json>,"recorded_at"?: string,"type": Database["public"]['Enums']["event_type"]
                   }
                   Update: {
-                    "actor_id"?: string | null,"at"?: string,"device_id"?: string | null,"entry_id"?: string | null,"facility_id"?: string | null,"id"?: never,"payload"?: NonNullable<Json>,"type"?: Database["public"]['Enums']["event_type"]
+                    "actor_id"?: string | null,"at"?: string,"device_id"?: string | null,"entry_id"?: string | null,"facility_id"?: string | null,"id"?: never,"payload"?: NonNullable<Json>,"recorded_at"?: string,"type"?: Database["public"]['Enums']["event_type"]
                   }
                   Relationships: [
                     {
@@ -297,14 +297,14 @@ isOneToOne: false
                   ]
                 },"notifications": {
                   Row: {
-                    "body": string,"created_at": string,"entry_id": string | null,"id": string,"read_at": string | null,"title": string,"user_id": string
+                    "body": string,"created_at": string,"entry_id": string | null,"id": string,"read_at": string | null,"recorded_at": string,"title": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": string,"created_at"?: string,"entry_id"?: string | null,"id"?: string,"read_at"?: string | null,"title": string,"user_id": string
+                    "body": string,"created_at"?: string,"entry_id"?: string | null,"id"?: string,"read_at"?: string | null,"recorded_at"?: string,"title": string,"user_id": string
                   }
                   Update: {
-                    "body"?: string,"created_at"?: string,"entry_id"?: string | null,"id"?: string,"read_at"?: string | null,"title"?: string,"user_id"?: string
+                    "body"?: string,"created_at"?: string,"entry_id"?: string | null,"id"?: string,"read_at"?: string | null,"recorded_at"?: string,"title"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
