@@ -502,8 +502,14 @@ isOneToOne: false
             "app_now":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"assert_super_admin":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "cancel_reservation":
 { Args: { "p_entry_id": string }; Returns: Database["public"]['Enums']["entry_status"]
+                           },
+"complete_service_task":
+{ Args: { "p_task_id": string }; Returns: undefined
                            },
 "confirm_payment":
 { Args: { "p_payment_id": string,"p_provider_tx_id": string }; Returns: {
@@ -537,6 +543,22 @@ isOneToOne: false
                            },
 "issue_credential":
 { Args: { "p_entry_id": string,"p_facility_id": string,"p_kind": Database["public"]['Enums']["credential_kind"],"p_valid_from": string,"p_valid_to": string }; Returns: string
+                           },
+"issue_service_code":
+{ Args: { "p_facility_id": string,"p_minutes"?: number }; Returns: {
+              "credential_id": string,"pin": string,"qr_token": string,"valid_to": string
+            }[]
+                           },
+"remote_open":
+{ Args: { "p_device_id": string,"p_reason"?: string }; Returns: number
+                           },
+"report_device_status":
+{ Args: { "p_battery_pct": number,"p_device_id": string,"p_device_secret": string,"p_online": boolean }; Returns: {
+              "alert_id": string,"alert_type": Database["public"]['Enums']["event_type"]
+            }[]
+                           },
+"set_alert_status":
+{ Args: { "p_alert_id": string,"p_status": Database["public"]['Enums']["alert_status"] }; Returns: Database["public"]['Enums']["alert_status"]
                            },
 "set_demo_time":
 { Args: { "p_offset": string }; Returns: string

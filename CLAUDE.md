@@ -207,10 +207,16 @@ Błędy: `error.message` jest po polsku i gotowe do pokazania w UI; `error.code`
 | `validate_access(p_device_id, p_device_secret, p_code)` | anon/authenticated | `[{ granted, reason }]` – sekret urządzenia czyta serwer Next z `device_secrets` przez `admin.ts` |
 | `set_demo_time(p_offset interval)` | super_admin | nowe `app_now()`; „+15 min” = obecny offset + 15 min, reset = `'0'` |
 | `expire_pending()` | authenticated (+ pg_cron co minutę) | liczba wygaszonych |
+| `report_device_status(p_device_id, p_device_secret, p_battery_pct, p_online)` | anon/authenticated (symulator) | `[{ alert_type, alert_id }]` – nowe alerty (bateria < 20% → alert + zadanie serwisu; offline → alert) |
+| `remote_open(p_device_id, p_reason?)` | super_admin | id zdarzenia `REMOTE_OPEN`; zamek offline → błąd z instrukcją (kod serwisowy / klucz) |
+| `issue_service_code(p_facility_id, p_minutes = 30)` | super_admin | `[{ credential_id, pin, qr_token, valid_to }]` |
+| `set_alert_status(p_alert_id, p_status)` | super_admin | `'ACK'` / `'RESOLVED'` |
+| `complete_service_task(p_task_id)` | super_admin | void; rozwiązuje też alert zadania |
 
 Mock bramki: „Zapłać” → route handler → `confirm_payment`; „Anuluj” → nic nie robi (S2: rezerwacja wygaśnie po 15 min).
 Odczyty bez RPC (RLS): `facilities`, `operator_hours`, `access_paths`+`devices`, moje `calendar_entries`/`payments`/`access_credentials`, `notifications`, `settings`.
-Jeszcze NIE ma: `add_school_block`/`preview_school_block`/`resolve_conflict` (S3), `report_device_status`/`remote_open`/`issue_service_code` (S7), `create_series` (S4).
+Zamek: każdy nieważny kod → „Nieprawidłowy kod.” (bez zdradzania, czy PIN istnieje); 5 nieudanych prób na obiekcie w 10 min → alert + lockout całego obiektu do końca okna (komunikat „Zbyt wiele błędnych prób…”).
+Jeszcze NIE ma: `add_school_block`/`preview_school_block`/`resolve_conflict` (S3), `create_series` (S4).
 
 ### Reguły czasu i kodów
 - Sloty 60 min od pełnej godziny, rezerwacja 1–3 h. Strefa czasowa: **Europe/Warsaw** (uwaga na DST 28.03.2027).
