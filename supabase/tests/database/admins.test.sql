@@ -1,7 +1,7 @@
 -- D5: zaproszenia i zarządzanie administratorami szkół.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(18);
 
 create function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare v_id uuid;
@@ -91,6 +91,17 @@ values ('00000000-0000-0000-0000-000000000000', 'aaaaaaaa-0000-4000-8000-0000000
 update auth.users set invited_at = now() where id = 'aaaaaaaa-0000-4000-8000-000000000096';
 select is((select role from public.profiles where id = 'aaaaaaaa-0000-4000-8000-000000000096'),
           'school_admin'::public.app_role, 'rola nadana także, gdy Auth ustawia invited_at po założeniu konta');
+
+-- Konto z hasłem założone samodzielnie w oknie między zaproszeniem a linkiem nie dostaje roli
+select pg_temp.login('mosir@demo.pl');
+select * from public.create_admin_invitation('okno.ataku@demo.pl', 'bbbbbbbb-0000-4000-8000-000000000002');
+reset role;
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password, raw_user_meta_data, created_at, updated_at)
+values ('00000000-0000-0000-0000-000000000000', 'aaaaaaaa-0000-4000-8000-000000000095', 'authenticated', 'authenticated',
+        'okno.ataku@demo.pl', extensions.crypt('haslo-napastnika', extensions.gen_salt('bf')), '{}'::jsonb, now(), now());
+update auth.users set invited_at = now() where id = 'aaaaaaaa-0000-4000-8000-000000000095';
+select is((select role from public.profiles where id = 'aaaaaaaa-0000-4000-8000-000000000095'),
+          'user'::public.app_role, 'konto z hasłem (samodzielna rejestracja) nie dostaje roli z zaproszenia');
 
 select * from finish();
 rollback;
