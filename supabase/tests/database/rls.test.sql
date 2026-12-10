@@ -14,11 +14,14 @@ end $$;
 
 grant execute on function pg_temp.login(text) to anon, authenticated, service_role;
 
--- Dyrektor A: rezerwacje swoich obiektów (Orlik Husarska, Sala SP A), nic ze szkoły B
+-- Dyrektor A: wszystkie rezerwacje swoich obiektów (Orlik Husarska, Sala SP A), nic ze szkoły B.
+-- Wzorzec liczony bez RLS (seed ma też historię pilotażu, więc liczba zależy od danych).
+select set_config('test.school_a_reservations', (select count(*) from public.calendar_entries where kind = 'RESERVATION'
+  and facility_id in ('cccccccc-0000-4000-8000-000000000001', 'cccccccc-0000-4000-8000-000000000003'))::text, true);
 select pg_temp.login('dyrektor.a@demo.pl');
 select is((select count(*) from public.calendar_entries where kind = 'RESERVATION'
            and facility_id in ('cccccccc-0000-4000-8000-000000000001', 'cccccccc-0000-4000-8000-000000000003')),
-          4::bigint, 'dyrektor A widzi rezerwacje swojej szkoły');
+          current_setting('test.school_a_reservations')::bigint, 'dyrektor A widzi wszystkie rezerwacje swojej szkoły');
 select is((select count(*) from public.calendar_entries where kind = 'RESERVATION'
            and facility_id = 'cccccccc-0000-4000-8000-000000000002'),
           0::bigint, 'dyrektor A nie widzi rezerwacji szkoły B');

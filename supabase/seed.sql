@@ -23,7 +23,9 @@ from (values
   ('aaaaaaaa-0000-4000-8000-000000000003'::uuid, 'dyrektor.b@demo.pl', 'Dyrektor SP B'),
   ('aaaaaaaa-0000-4000-8000-000000000004'::uuid, 'jan@demo.pl', 'Jan Kowalski'),
   ('aaaaaaaa-0000-4000-8000-000000000005'::uuid, 'ola@demo.pl', 'Ola Nowak'),
-  ('aaaaaaaa-0000-4000-8000-000000000006'::uuid, 'klub.siatka@demo.pl', 'Klub Siatkarski Lublin')
+  ('aaaaaaaa-0000-4000-8000-000000000006'::uuid, 'klub.siatka@demo.pl', 'Klub Siatkarski Lublin'),
+  -- organizator historii pilotażu (raport dla gminy), żeby nie zaśmiecać biletów kont z demo
+  ('aaaaaaaa-0000-4000-8000-000000000007'::uuid, 'mieszkancy@demo.pl', 'Mieszkańcy – historia pilotażu')
 ) as u (id, email, display_name);
 
 insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
@@ -192,3 +194,43 @@ $$;
 -- ───────────────────────── saldo demo: Jan wpłacił 1000 zł ─────────────────────────
 insert into public.wallet_transactions (user_id, kind, amount_pln)
 values ('aaaaaaaa-0000-4000-8000-000000000004', 'TOP_UP', 1000);
+
+-- ───────────────────────── historia pilotażu: 4 tygodnie wstecz (S9, raport dla gminy) ─────────────────────────
+-- Ok. 38% godzin okna operatora opłaconych (deterministycznie z hashtext, więc każdy seed daje te same liczby),
+-- z otwarciem pierwszego zamka ścieżki. Tylko w lukach, bez kolizji z resztą danych.
+do $$
+declare
+  hist constant uuid := 'aaaaaaaa-0000-4000-8000-000000000007';
+  v_day date;
+  v_fac record;
+  v_hour int;
+  v_period tstzrange;
+  v_entry uuid;
+  v_first_device uuid;
+begin
+  for v_day in select g::date from generate_series(current_date - 28, current_date - 1, interval '1 day') as g loop
+    for v_fac in select f.id, f.price_per_hour_pln, f.capacity from public.facilities f loop
+      select ap.device_id into v_first_device
+      from public.access_paths ap where ap.facility_id = v_fac.id order by ap.position limit 1;
+      for v_hour in (case when extract(isodow from v_day) <= 5 then 16 else 8 end) .. 21 loop
+        continue when abs(hashtext(v_fac.id::text || v_day::text || v_hour::text)) % 100 >= 38;
+        v_period := tstzrange((v_day + make_time(v_hour, 0, 0)) at time zone 'Europe/Warsaw',
+                              (v_day + make_time(v_hour + 1, 0, 0)) at time zone 'Europe/Warsaw', '[)');
+        continue when exists (
+          select 1 from public.calendar_entries e
+          where e.facility_id = v_fac.id and e.status in ('ACTIVE', 'PENDING', 'PAID') and e.period && v_period
+        );
+        insert into public.calendar_entries (facility_id, kind, period, status, organizer_id, people_count, created_by, created_at)
+        values (v_fac.id, 'RESERVATION', v_period, 'PAID', hist, least(v_fac.capacity, 8), hist, lower(v_period) - interval '3 days')
+        returning id into v_entry;
+        insert into public.payments (entry_id, amount_pln, status, provider_tx_id, created_at, paid_at)
+        values (v_entry, v_fac.price_per_hour_pln, 'PAID', 'seed-hist-' || v_entry, lower(v_period) - interval '3 days',
+                lower(v_period) - interval '3 days');
+        if v_first_device is not null then
+          insert into public.events (facility_id, device_id, entry_id, type, at)
+          values (v_fac.id, v_first_device, v_entry, 'OPEN_OK', lower(v_period) - interval '4 minutes');
+        end if;
+      end loop;
+    end loop;
+  end loop;
+end $$;
