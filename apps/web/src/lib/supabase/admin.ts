@@ -8,7 +8,10 @@ import { supabaseUrl } from './env';
  * które same sprawdzają uprawnienia (mock płatności, zaproszenia adminów, symulator).
  */
 export function createAdminClient() {
-  const serviceRoleKey = requireEnv('SUPABASE_SERVICE_ROLE_KEY', process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const serviceRoleKey = requireEnv(
+    'SUPABASE_SERVICE_ROLE_KEY',
+    process.env.SUPABASE_SERVICE_ROLE_KEY,
+  );
   return createClient<Database>(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });

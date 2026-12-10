@@ -26,7 +26,7 @@
 ## Web A (Codex)
 | # | Zadanie | Scen. | Stan |
 |---|---|---|---|
-| WA1 | shadcn/ui, layout, `/login`, proxy sesji, wpuszczanie do `/admin` i `/school` wg roli | – | |
+| WA1 | shadcn/ui, layout, `/login`, proxy sesji, wpuszczanie do `/admin` i `/school` wg roli | – | ✅ |
 | WA2 | `/pay/[id]` mock bramki + route handler → `confirm_payment` (service role) | S1 S2 | |
 | WA3 | `/school`: kalendarz tygodnia obiektu (szkoła szara, rezerwacje kolor, wolne) | 01 | |
 | WA4 | `/school`: „Dodaj blokadę” → podgląd kolizji → zatwierdź (po D4) | S3 | |
