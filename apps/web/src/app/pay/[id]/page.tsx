@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { io } from 'next/cache';
 import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { periodBounds, warsawDate } from '@/lib/booking-format';
@@ -8,6 +9,7 @@ import { PaymentActions } from './payment-actions';
 export default async function PaymentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
+  await io();
   const admin = createAdminClient();
   const { data: payment, error } = await admin
     .from('payments')
