@@ -14,7 +14,7 @@
     "db:reset": "supabase db reset",
     "db:types": "supabase gen types typescript --local > packages/shared/src/database.types.tmp && mv packages/shared/src/database.types.tmp packages/shared/src/database.types.ts",
     "test": "supabase test db",
-    "test:unit": "node --test 'apps/**/*.test.mjs' 'packages/**/*.test.mjs'",
+    "test:unit": "pnpm --filter @mosir/mcp build && node --test 'apps/**/*.test.mjs' 'packages/**/*.test.mjs'",
     "rehearsal": "node scripts/rehearsal.mjs"
   },
   "devDependencies": {

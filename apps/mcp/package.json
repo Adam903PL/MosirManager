@@ -1,0 +1,18 @@
+{
+  "name": "@mosir/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "start": "node scripts/start.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint --config ../../node_modules/eslint-config-next/dist/typescript.js src scripts",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@mosir/shared": "workspace:*",
+    "@supabase/supabase-js": "^2.86.0",
+    "zod": "^4.1.0"
+  }
+}

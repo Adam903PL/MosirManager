@@ -302,3 +302,7 @@ pgTAP nie sprawdza samych kliknięć ani renderowania ekranów.
 - [`CLAUDE.md`](CLAUDE.md) – pełny kontekst projektu i plan (czytany też przez agentów AI)
 - [Decyzje projektowe](docs/DECISIONS.md) – podział czasu, kody dostępu, awarie i świadome ograniczenia zakresu.
 - [Dziennik użycia AI](docs/AI_LOG.md) – co wygenerowało AI, jak sprawdziliśmy wyniki i jakie błędy poprawiliśmy.
+
+## Asystent MCP
+
+Rezerwacja i płatność z salda w rozmowie z Claude Code lub Claude Desktop: [konfiguracja, bezpieczeństwo i demo](apps/mcp/README.md).
