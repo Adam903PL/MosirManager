@@ -102,6 +102,11 @@ cross join generate_series(
 cross join lateral (select g.day::date as d) as x
 where extract(isodow from d) <= 5;
 
+-- Ten sam plan jako reguła tygodniowa: cron (extend_school_timetable) dosuwa go dalej niż 4 tygodnie.
+insert into public.school_timetable (facility_id, weekday, start_time, end_time)
+select f.id, d.weekday, time '07:30', time '16:00'
+from public.facilities f cross join generate_series(1, 5) as d (weekday);
+
 -- ───────────────────────── rezerwacje, płatności, kody, zdarzenia ─────────────────────────
 do $$
 declare
