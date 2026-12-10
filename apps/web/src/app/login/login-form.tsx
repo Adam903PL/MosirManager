@@ -29,7 +29,7 @@ export function LoginForm() {
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        <Button type="submit" disabled={pending}>
+        <Button className="h-12 text-base" type="submit" disabled={pending}>
           {pending ? 'Logowanie…' : 'Zaloguj'}
         </Button>
       </FieldGroup>
