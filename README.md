@@ -20,15 +20,16 @@ Publiczny [landing `/`](https://web-production-bde6afe4.up.railway.app/) przedst
 Web i mobile mają wspólny jasny motyw oraz modele izometryczne według [makiety UI](docs/design/makieta-ui.html);
 tokeny kolorów i dane modeli są współdzielone w `@mosir/shared`.
 Po zalogowaniu dyrektor trafia do `/school`, MOSiR do `/admin`, a mieszkaniec do `/rezerwacje` z informacją o aplikacji mobilnej.
-Bramkę `/pay/[id]` otwiera przycisk płatności w mobile; nie wymaga ona sesji web.
+Rezerwacja i płatność odbywają się w aplikacji mobilnej. „Zapłać” uruchamia animację płatności symulowanej
+i RPC `pay_reservation`, po którym aplikacja pokazuje bilet; bez otwierania bramki w przeglądarce.
 
 ## Architektura
 
 ```mermaid
 flowchart LR
   M[apps/mobile<br/>Expo · mieszkaniec] -->|supabase-js + RLS| DB[(Supabase<br/>Postgres + Auth)]
-  W[apps/web<br/>Next.js · /admin /school /simulator /pay] -->|@supabase/ssr + RLS| DB
-  W -->|service role: płatności, zaproszenia| DB
+  W[apps/web<br/>Next.js · /admin /school /simulator] -->|@supabase/ssr + RLS| DB
+  W -->|service role: zaproszenia, symulator| DB
   S[packages/shared<br/>typy DB, stałe] -.-> M
   S -.-> W
 ```
@@ -59,7 +60,7 @@ Aplikacje demo łączą się z **Supabase Cloud**. Można uruchomić cały syste
    `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` i `SUPABASE_SERVICE_ROLE_KEY`.
    Klucz service role trafia wyłącznie do web, nigdy do mobile.
 3. W `apps/mobile/.env.local`, zgodnie z sekcją mobile w `.env.example`, ustaw
-   `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` i `EXPO_PUBLIC_WEB_URL`.
+   `EXPO_PUBLIC_SUPABASE_URL` i `EXPO_PUBLIC_SUPABASE_ANON_KEY` (płatność jest w aplikacji, adres web nie jest potrzebny).
    Dla telefonu w tej samej sieci Wi-Fi użyj adresu LAN komputera zamiast `127.0.0.1`:
    np. `http://192.168.1.10:55321` dla Supabase i `http://192.168.1.10:3000` dla web.
    Dopuść połączenia do tych portów w zaporze. Na komputerze można użyć lokalnego API URL ze statusu.
@@ -83,7 +84,7 @@ Migracje do wspólnego Cloud wypycha tylko osoba odpowiedzialna za DB.
 
 Jeśli telefon lub Expo Go zawiedzie, uruchom `pnpm --filter @mosir/mobile web` i otwórz
 adres Expo Web z terminala w przeglądarce. To ten sam panel mieszkańca; zostaw działający
-web Next z bramką płatności i symulatorem. Przećwicz powrót z bramki do karty Expo Web przed wystąpieniem.
+web Next z symulatorem. Przećwicz rezerwację i symulowaną płatność w Expo Web przed wystąpieniem.
 
 ### Deploy (Railway)
 
@@ -131,10 +132,9 @@ unieważnionych kodów ani blokad. Daty w seedzie zależą od dnia jego uruchomi
    **„1h”** i liczbę osób przyciskami **„−” / „+”**, następnie **„Rezerwuj (80 zł)”**.
    Zobaczysz podsumowanie i odliczanie 15 minut.
    Jeśli termin jest już zajęty, wybierz inny wolny slot i dostosuj datę zegara w kroku 4.
-3. **Jan, podsumowanie → bramka `/pay/[id]`:** kliknij **„Zapłać 80 zł”** w mobile,
-   a w otwartej przeglądarce **„Zapłać”**. Zobaczysz **„Opłacone – wróć do aplikacji po kod”**.
-   Zamknij przeglądarkę; aplikacja pobierze status i otworzy bilet. W razie potrzeby użyj
-   **„Odśwież status płatności”**. Bilet zawiera PIN, QR i **„Udostępnij kod”**.
+3. **Jan, podsumowanie w aplikacji mobilnej:** kliknij **„Zapłać 80 zł”** i potwierdź płatność
+   symulowaną w aplikacji. Zobaczysz animację płatności, a po potwierdzeniu przez RPC `pay_reservation`
+   aplikacja otworzy bilet. Bilet zawiera PIN, QR i **„Udostępnij kod”**.
 4. **MOSiR (`mosir@demo.pl`, `demo1234`), web `/simulator`:** w zegarze wpisz datę tej rezerwacji,
    godzinę **18:55**, kliknij **„Skocz”**. Wybierz **„Orlik ul. Husarska” → „Kłódka bramy”**
    i wpisz sześciocyfrowy PIN na **„Czytnik / PIN”**; szósta cyfra automatycznie wysyła próbę.
@@ -150,8 +150,8 @@ unieważnionych kodów ani blokad. Daty w seedzie zależą od dnia jego uruchomi
    **„Wyloguj się”**, zaloguj Olę przez **„Zaloguj się”** lub **„Ola (mieszkanka)”**.
    W **„Obiekty”** wybierz **„Orlik nr 2”**, wolny przyszły slot, **„1h”** i **„Rezerwuj (…)”**.
    Zobaczysz **„Oczekuje na płatność”** i timer; zapamiętaj termin.
-2. **Ola, podsumowanie → `/pay/[id]`:** kliknij **„Zapłać …”**, a w bramce **„Anuluj”**.
-   Zobaczysz **„Płatność przerwana – rezerwacja wygaśnie po 15 min”**. Zamknij przeglądarkę.
+2. **Ola, podsumowanie w aplikacji mobilnej:** otwórz płatność przyciskiem **„Zapłać …”**,
+   potem zamknij płatność bez potwierdzania. Rezerwacja nadal oczekuje na płatność i wygaśnie po 15 minutach.
    Nie używaj mobilnego **„Anuluj rezerwację”**: ten przycisk od razu anuluje wpis, zamiast pokazać wygaśnięcie.
 3. **MOSiR (`mosir@demo.pl`, `demo1234`), web `/simulator` lub `/admin`:** kliknij
    **„+15 min”**. **Ola, mobile:** kliknij **„Odśwież status płatności”** albo odśwież
@@ -269,7 +269,8 @@ pnpm build         # produkcyjny build web
 Po migracjach audytu: **151 testów pgTAP zielonych, CI na GitHubie zielone**.
 Próba S1, S2, S3, S6 i S7 na Supabase Cloud po migracjach: **30/30 kroków przez API i web**.
 Powtórzenie próby: `pnpm rehearsal` uruchamia `scripts/rehearsal.mjs`, korzystając z konfiguracji
-`apps/mobile/.env.local` (lub tych samych zmiennych środowiskowych) i działającego web.
+`apps/mobile/.env.local` (lub tych samych zmiennych środowiskowych) i działającego web z symulatorem zamków:
+`REHEARSAL_WEB_URL=https://web-production-bde6afe4.up.railway.app pnpm rehearsal`.
 Skrypt tworzy dane scenariuszy, po czym sprząta swoje rezerwacje, blokady i alerty oraz cofa zegar demo.
 
 Testy pgTAP sprawdzają logikę bazy i uprawnienia:

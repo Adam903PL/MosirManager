@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Próba generalna scenariuszy S1, S2, S3, S6, S7 na działającym backendzie (Supabase) i web (Next).
 // Idzie tymi samymi drogami co demo: RPC w bazie (także płatność z aplikacji) + route handlery symulatora zamków.
-// Konfiguracja: apps/mobile/.env.local (EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY,
-// EXPO_PUBLIC_WEB_URL) albo te same zmienne w środowisku. Klucze nie są nigdzie wypisywane.
+// Konfiguracja: apps/mobile/.env.local (EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY) i REHEARSAL_WEB_URL
+// (adres web z symulatorem zamków) albo te same zmienne w środowisku. Klucze nie są nigdzie wypisywane.
 // Skrypt zmienia dane (rezerwacje, blokady, zdarzenia), a na końcu sprząta: anuluje swoje rezerwacje,
 // zdejmuje swoje blokady, zamyka swoje alerty i cofa zegar demo. Uruchomienie: `pnpm rehearsal`.
 import { createRequire } from 'node:module';
@@ -38,10 +38,10 @@ const fileEnv = readEnvFile(path.join(ROOT, 'apps/mobile/.env.local'));
 const env = (name) => process.env[name] ?? fileEnv[name];
 const SB_URL = env('EXPO_PUBLIC_SUPABASE_URL');
 const ANON = env('EXPO_PUBLIC_SUPABASE_ANON_KEY');
-const WEB = (process.env.REHEARSAL_WEB_URL ?? env('EXPO_PUBLIC_WEB_URL'))?.replace(/\/$/, '');
+const WEB = env('REHEARSAL_WEB_URL')?.replace(/\/$/, '');
 if (!SB_URL || !ANON || !WEB) {
   console.error(
-    'Brak EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY lub EXPO_PUBLIC_WEB_URL (apps/mobile/.env.local).',
+    'Brak EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_ANON_KEY (apps/mobile/.env.local) lub REHEARSAL_WEB_URL (adres web z symulatorem zamków).',
   );
   process.exit(2);
 }

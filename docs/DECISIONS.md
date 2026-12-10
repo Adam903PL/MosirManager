@@ -59,12 +59,20 @@ EXCLUDE USING gist (facility_id WITH =, period WITH &&)
 - **Max 2 nieopłacone rezerwacje na konto.** Otwarta rejestracja pozwala obejść ten limit wieloma kontami;
   to ograniczenie MVP. Następny krok: OAuth, limity żądań i CAPTCHA przy podejrzanej aktywności.
 - Timer w aplikacji liczy się z `expires_at` i `server_now` z serwera, nie z zegara telefonu.
-- Płatność po czasie (bramka potwierdza po wygaśnięciu) → automatyczny zwrot (`REFUNDED`), bez kodu.
+- Płatność jest dostępna tylko w aplikacji mobilnej: „Zapłać” → animacja płatności symulowanej →
+  RPC `pay_reservation(p_payment_id)` → bilet. Web nie udostępnia bramki ani endpointu potwierdzania płatności.
+- `pay_reservation` sprawdza właściciela, blokadę konta i termin płatności; opłaca tylko własną rezerwację.
+  Próba po wygaśnięciu nie wydaje kodu. `confirm_payment` pozostaje kontraktem webhooka przyszłej prawdziwej bramki:
+  jej potwierdzenie po czasie daje automatyczny zwrot (`REFUNDED`), bez kodu.
+- Następny krok: saldo konta (np. doładowanie 1000 zł) i płatności z salda oraz asystent MCP kupujący
+  z salda w granicach uprawnień użytkownika. Saldo wymaga księgi wpłat, obciążeń i zwrotów, limitów wydatków
+  i audytu działań asystenta; nie jest częścią MVP.
+
 - Cena: za obiekt za godzinę, nie za osobę. Organizator odpowiada za grupę.
 
 ## 3. Kody dostępu: generowanie i unieważnianie
 
-- **Kod powstaje dopiero po opłaceniu** (`confirm_payment` → `issue_credential`). Nieopłacona rezerwacja nie ma
+- **Kod powstaje dopiero po opłaceniu** (`pay_reservation` → `confirm_payment` → `issue_credential` w bazie). Nieopłacona rezerwacja nie ma
   czego unieważniać.
 - Jeden kod na rezerwację: **PIN 6 cyfr** (klawiatura zamka) + **token QR 192 bity** (czytnik). Organizator udostępnia go
   znajomym – uczestnicy nie są w systemie (RODO: zero danych uczestników).
@@ -72,8 +80,9 @@ EXCLUDE USING gist (facility_id WITH =, period WITH &&)
 - Kod otwiera **tylko zamki ze ścieżki obiektu** (`access_paths`), np. brama → zaplecze. Nie otworzy reszty szkoły.
 - Ten sam PIN nie może być ważny jednocześnie dwa razy na jednym obiekcie (constraint).
 - **Unieważnienie** (`revoked_at`): anulowanie rezerwacji, blokada szkoły, przeniesienie (stary kod ginie, nowy powstaje).
-- `confirm_payment` i `issue_credential` może wywołać **tylko serwer** (service role w route handlerze `/pay`).
-  Zwykły użytkownik nie wygeneruje sobie kodu – test w `booking.test.sql`.
+- Użytkownik wywołuje wyłącznie `pay_reservation` dla swojej rezerwacji. `confirm_payment` i `issue_credential`
+  pozostają niedostępne bezpośrednio dla klienta; `confirm_payment` to kontrakt przyszłego webhooka (service role).
+  Kod wydaje baza dopiero po skutecznym opłaceniu rezerwacji. Testy uprawnień pozostają w `booking.test.sql`.
 
 ### Ochrona przed zgadywaniem (S6)
 
@@ -136,7 +145,7 @@ oraz testów tej polityki jest następnym krokiem; istniejący cron dotyczy wyga
 
 | Rezygnacja                                               | Dlaczego / następny krok                                                                                                                                                                                                                                                                                                                                    |
 | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Prawdziwe płatności                                      | Mock bramki `/pay/[id]`. Następny krok: operator płatności (BLIK/karta) – nie przechowujemy danych kart.                                                                                                                                                                                                                                                    |
+| Prawdziwe płatności                                      | Płatność symulowana z animacją w aplikacji mobilnej (`pay_reservation`). Następny krok: operator płatności (BLIK/karta) i webhook `confirm_payment` – nie przechowujemy danych kart.                                                                                                                                                                        |
 | OAuth Google/Apple                                       | Logowanie e-mail + hasło na demo. Następny krok zgodny z RODO z briefu.                                                                                                                                                                                                                                                                                     |
 | QR per uczestnik, śluzy                                  | Jeden kod na rezerwację – Orliki nie mają czytników per osoba.                                                                                                                                                                                                                                                                                              |
 | Push, e-maile                                            | Powiadomienia in-app (tabela `notifications`), zaproszenia jako link do skopiowania – limity SMTP.                                                                                                                                                                                                                                                          |

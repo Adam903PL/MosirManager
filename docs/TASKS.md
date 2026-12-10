@@ -5,12 +5,12 @@
 
 ## Strumienie i właściciele
 
-| Strumień                                              | Kto                          | Katalog                                                   |
-| ----------------------------------------------------- | ---------------------------- | --------------------------------------------------------- |
-| DB (RPC, RLS, testy, push do Cloud)                   | Claude #1                    | `supabase/`, `packages/shared`                            |
-| Web A: logowanie, płatność, panel szkoły, zaproszenia | Codex                        | `apps/web` (`/login`, `/pay`, `/school`, `/admin/admins`) |
-| Web B: symulator, pulpit dyspozytora                  | Claude #2 (start po Web A-1) | `apps/web` (`/simulator`, `/admin`)                       |
-| Mobile                                                | Antigravity                  | `apps/mobile`                                             |
+| Strumień                                    | Kto                          | Katalog                                           |
+| ------------------------------------------- | ---------------------------- | ------------------------------------------------- |
+| DB (RPC, RLS, testy, push do Cloud)         | Claude #1                    | `supabase/`, `packages/shared`                    |
+| Web A: logowanie, panel szkoły, zaproszenia | Codex                        | `apps/web` (`/login`, `/school`, `/admin/admins`) |
+| Web B: symulator, pulpit dyspozytora        | Claude #2 (start po Web A-1) | `apps/web` (`/simulator`, `/admin`)               |
+| Mobile                                      | Antigravity                  | `apps/mobile`                                     |
 
 ## DB
 
@@ -26,17 +26,17 @@
 | D8  | Poprawki audytu DB: lockout/QR, zwroty, horyzont 21 dni, wypełnianie luk i zdejmowanie części blokad z ochroną planu lekcji, niezależne testy | S2 S3 S6 | Codex (task_667a106553c7) | ✅ 151 testów pgTAP; migracje na main i Cloud; CI zielone |
 
 ## Web A (Codex)
+
 Zdejmowanie blokad `/school` (audyt): Codex Web A – ✅ dialog i server action `remove_school_block`; grupowanie części, ochrona planu lekcji, test lokalny po `pnpm db:reset` jako dyrektor A, typecheck, lint i build. Test grupowania: `node --experimental-strip-types --test apps/web/src/app/school/school-blocks.test.mjs`.
 
-
-| #   | Zadanie                                                                               | Scen. | Stan             |
-| --- | ------------------------------------------------------------------------------------- | ----- | ---------------- |
-| WA1 | shadcn/ui, layout, `/login`, proxy sesji, wpuszczanie do `/admin` i `/school` wg roli | –     | ✅               |
-| WA2 | `/pay/[id]` mock bramki + route handler → `confirm_payment` (service role)            | S1 S2 | ✅               |
-| WA3 | `/school`: kalendarz tygodnia obiektu (szkoła szara, rezerwacje kolor, wolne)         | 01    | ✅               |
-| WA4 | `/school`: „Dodaj blokadę” → podgląd kolizji → zatwierdź (po D4)                      | S3    | ✅               |
-| WA5 | `/admin/admins`: zaproszenie (link do skopiowania), lista, blokada (po D5)            | rola  | ✅ Web B (Codex) |
-| WA6 | (P1) `/admin/reservations`: lista, anuluj/zwrot                                       | –     | ✅ Web B (Codex) |
+| #   | Zadanie                                                                                                               | Scen. | Stan             |
+| --- | --------------------------------------------------------------------------------------------------------------------- | ----- | ---------------- |
+| WA1 | shadcn/ui, layout, `/login`, proxy sesji, wpuszczanie do `/admin` i `/school` wg roli                                 | –     | ✅               |
+| WA2 | Usunięcie webowej bramki i endpointu płatności; opisy i dokumenty → płatność tylko w mobile (Codex task_858dadc63bee) | S1 S2 | ✅               |
+| WA3 | `/school`: kalendarz tygodnia obiektu (szkoła szara, rezerwacje kolor, wolne)                                         | 01    | ✅               |
+| WA4 | `/school`: „Dodaj blokadę” → podgląd kolizji → zatwierdź (po D4)                                                      | S3    | ✅               |
+| WA5 | `/admin/admins`: zaproszenie (link do skopiowania), lista, blokada (po D5)                                            | rola  | ✅ Web B (Codex) |
+| WA6 | (P1) `/admin/reservations`: lista, anuluj/zwrot                                                                       | –     | ✅ Web B (Codex) |
 
 ## Web B (Claude #2)
 
@@ -49,13 +49,13 @@ Zdejmowanie blokad `/school` (audyt): Codex Web A – ✅ dialog i server action
 
 ## Mobile (Antigravity)
 
-| #   | Zadanie                                                                                                                          | Scen. | Stan |
-| --- | -------------------------------------------------------------------------------------------------------------------------------- | ----- | ---- |
-| M1  | Usunięcie przykładów szablonu, logowanie, lista obiektów                                                                         | S1    | ✅   |
-| M2  | Obiekt: opis, cena, ścieżka wejścia, tydzień wolnych slotów (`get_availability`)                                                 | S1    | ✅   |
-| M3  | Rezerwacja (godziny, osoby) → podsumowanie z timerem 15:00 z serwera → „Zapłać” (`/pay/[id]` w WebBrowser) → odświeżenie statusu | S1 S2 | ✅   |
-| M4  | Bilet: PIN + QR, ważność („aktywny za 2 h” / „aktywny” / „wygasł”), ścieżka wejścia, „Udostępnij”                                | S1    | ✅   |
-| M5  | Moje rezerwacje + powiadomienia o kolizji → „przenieś” / „zwrot” (po D4)                                                         | S3    | ✅   |
+| #   | Zadanie                                                                                                                            | Scen. | Stan |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------- | ----- | ---- |
+| M1  | Usunięcie przykładów szablonu, logowanie, lista obiektów                                                                           | S1    | ✅   |
+| M2  | Obiekt: opis, cena, ścieżka wejścia, tydzień wolnych slotów (`get_availability`)                                                   | S1    | ✅   |
+| M3  | Rezerwacja (godziny, osoby) → podsumowanie z timerem 15:00 z serwera → „Zapłać” w aplikacji → animacja → `pay_reservation` → bilet | S1 S2 | ✅   |
+| M4  | Bilet: PIN + QR, ważność („aktywny za 2 h” / „aktywny” / „wygasł”), ścieżka wejścia, „Udostępnij”                                  | S1    | ✅   |
+| M5  | Moje rezerwacje + powiadomienia o kolizji → „przenieś” / „zwrot” (po D4)                                                           | S3    | ✅   |
 
 ## Dokumentacja i demo
 
