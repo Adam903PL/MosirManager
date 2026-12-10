@@ -18,8 +18,10 @@ export function monday(day: string) {
 }
 
 // Kalendarz operuje na datach lokalnych, więc offset wyliczamy osobno dla każdego dnia (DST).
-export function warsawInstant(day: string, hour = 0) {
-  const wall = new Date(`${day}T${String(hour).padStart(2, '0')}:00:00Z`).getTime();
+export function warsawInstant(day: string, hour = 0, minute = 0) {
+  const wall = new Date(
+    `${day}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00Z`,
+  ).getTime();
   let result = wall;
   for (let i = 0; i < 2; i++) {
     const parts = new Intl.DateTimeFormat('en-GB', {

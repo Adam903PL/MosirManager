@@ -5,6 +5,7 @@ import { getViewer } from '@/lib/viewer';
 import { periodBounds } from '@/lib/booking-format';
 import { monday, shiftDay, warsawDay, warsawInstant } from '@/lib/calendar-time';
 import { cn } from '@/lib/utils';
+import { BlockForm } from './block-form';
 
 export default async function SchoolPage({
   searchParams,
@@ -85,6 +86,7 @@ export default async function SchoolPage({
           Pokaż
         </button>
       </form>
+      <BlockForm key={facility.id} facilityId={facility.id} />
       <nav
         aria-label="Wybór tygodnia"
         className="flex flex-wrap items-center justify-between gap-3"
