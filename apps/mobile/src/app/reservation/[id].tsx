@@ -11,7 +11,8 @@ import {
   View,
 } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
-import type { Database } from '@mosir/shared';
+import { palette, type Database } from '@mosir/shared';
+import { IsoModel } from '@/components/IsoModel';
 
 import { Badge, Banner, Button, Card, LoadingState, type BadgeTone } from '@/components/ui';
 import { MonoFont, Radius, Spacing, useAppTheme } from '@/constants/theme';
@@ -510,7 +511,8 @@ export default function TicketScreen() {
 
       {error ? <Banner message={error} tone="danger" /> : null}
 
-      <Card>
+      <Card style={{ backgroundColor: palette.night, borderColor: palette.night }}> 
+        <View style={{ marginBottom: 8 }}><Badge label={validity.label} tone={validity.tone} /></View>
         <View style={styles.badgesRow}>
           {ticket.facility ? (
             <Badge label={facilityTypeLabel(ticket.facility.type)} tone="primary" />
@@ -523,29 +525,29 @@ export default function TicketScreen() {
           ) : null}
         </View>
 
-        <Text style={[styles.title, { color: theme.text }]}>
+        <Text style={[styles.title, { color: palette.onPrimary }]}>
           {ticket.facility?.name ?? 'Obiekt'}
         </Text>
 
         {ticket.facility?.schoolName ? (
-          <Text style={[styles.secondary, { color: theme.textSecondary }]}>
+          <Text style={[styles.secondary, { color: palette.onPrimary }]}>
             {ticket.facility.schoolName}
             {ticket.facility.schoolAddress ? ` · ${ticket.facility.schoolAddress}` : ''}
           </Text>
         ) : null}
 
         {ticket.startDate && ticket.endDate ? (
-          <Text style={[styles.termText, { color: theme.text }]}>
+          <Text style={[styles.termText, { color: palette.onPrimary }]}>
             {formatWarsawDateRange(ticket.startDate, ticket.endDate)}
           </Text>
         ) : null}
 
         <View style={styles.metaRow}>
-          <Text style={[styles.secondary, { color: theme.textSecondary }]}>
+          <Text style={[styles.secondary, { color: palette.onPrimary }]}>
             Liczba osób: {ticket.peopleCount}
           </Text>
           {ticket.amountPln !== null ? (
-            <Text style={[styles.price, { color: theme.primary }]}>
+            <Text style={[styles.price, { color: palette.accent }]}>
               {formatPln(ticket.amountPln)}
             </Text>
           ) : null}
@@ -619,7 +621,7 @@ export default function TicketScreen() {
         </Card>
       ) : null}
 
-      <Card>
+      <Card style={styles.ticketCard}>
         <View style={styles.validityHeader}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Kod dostępu</Text>
           <Badge label={validity.label} tone={validity.tone} />
@@ -629,22 +631,17 @@ export default function TicketScreen() {
 
         {activeCode ? (
           <View style={styles.codeSection}>
-            <View style={[styles.pinBox, { backgroundColor: theme.surfaceMuted }]}>
-              <Text style={[styles.pinCaption, { color: theme.textMuted }]}>PIN do zamka</Text>
-              <Text
-                selectable
-                style={[styles.pinDigits, { color: theme.text, fontFamily: MonoFont }]}>
-                {formatPinDisplay(activeCode.pin)}
-              </Text>
-            </View>
-
             <View style={styles.qrWrapper}>
-              <QRCode
-                value={activeCode.qrToken}
-                size={188}
-                color="#0F172A"
-                backgroundColor="#FFFFFF"
-              />
+              <QRCode value={activeCode.qrToken} size={188} color={palette.ink} backgroundColor={palette.card} />
+            </View>
+            <View style={[styles.pinBox, { backgroundColor: theme.surface }]}>
+              <Text style={[styles.pinCaption, { color: theme.textMuted }]}>PIN dostępu</Text>
+              <Text selectable style={[styles.pinDigits, { color: theme.text, fontFamily: MonoFont }]}>{formatPinDisplay(activeCode.pin)}</Text>
+            </View>
+            <View style={[styles.stub, { borderTopColor: theme.border }]}>
+              <View style={[styles.notch, { left: -25, backgroundColor: theme.background, borderColor: theme.border }]} />
+              <View style={[styles.notch, { right: -25, backgroundColor: theme.background, borderColor: theme.border }]} />
+              <Text style={{ color: theme.textSecondary, fontSize: 13, textAlign: 'center' }}>Ważność kodu {formatWarsawTime(activeCode.validFrom)}–{formatWarsawTime(activeCode.validTo)}</Text>
             </View>
 
             {ticket.facility?.accessMode === 'STAFFED' ? (
@@ -670,7 +667,7 @@ export default function TicketScreen() {
       </Card>
 
       <Card>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Ścieżka wejścia</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={[styles.sectionTitle, { color: theme.text }]}>Ścieżka wejścia</Text><IsoModel kind="entry" width={104} height={72} /></View>
         {ticket.accessPath.length > 0 ? (
           <View style={styles.pathList}>
             {ticket.accessPath.map((step) => (
@@ -697,6 +694,7 @@ export default function TicketScreen() {
         )}
       </Card>
 
+      <Text style={[styles.secondary, { color: theme.textSecondary }]}>Wyjście jest zawsze wolne. Kod udostępniaj tylko swojej grupie.</Text>
       <View style={styles.footerActions}>
         <Button
           title="Odśwież status i czas"
@@ -718,6 +716,9 @@ export default function TicketScreen() {
 }
 
 const styles = StyleSheet.create({
+  ticketCard: { borderRadius: 18, overflow: 'hidden' },
+  stub: { borderTopWidth: 2, borderStyle: 'dashed', paddingTop: 16, marginTop: 8, position: 'relative' },
+  notch: { position: 'absolute', top: -11, width: 20, height: 20, borderRadius: 10, borderWidth: 1 },
   emptyWrap: {
     flex: 1,
     padding: Spacing.lg,
@@ -820,7 +821,7 @@ const styles = StyleSheet.create({
   },
   qrWrapper: {
     alignSelf: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.card,
     padding: Spacing.lg,
     borderRadius: Radius.lg,
   },
