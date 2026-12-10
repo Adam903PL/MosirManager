@@ -1,7 +1,7 @@
 -- S1/S2: rezerwacja, kolizje, czas szkoły, limit PENDING, płatność, wygaśnięcie.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(20);
 
 -- Termin w strefie Lublina: najbliższy dzień tygodnia (1 = pn) + p_weeks tygodni, godzina p_hour.
 create function pg_temp.slot(p_isodow int, p_hour int, p_weeks int default 1) returns timestamptz language sql as $$
@@ -45,7 +45,17 @@ select throws_ok(
   $$select * from public.create_reservation('cccccccc-0000-4000-8000-000000000001', pg_temp.slot(2, 18), 2, 5)$$,
   '23P01', 'Termin właśnie zajęty – wybierz inny.', 'częściowo nachodząca rezerwacja też jest odrzucona');
 
--- ── max 2 PENDING na konto (Ola ma już 1 z seeda) ──
+-- ── max 2 PENDING na konto: własny stan, niezależny od wieku seeda/cron ──
+reset role;
+update public.payments set status = 'EXPIRED' where status = 'PENDING' and entry_id in (
+  select id from public.calendar_entries where organizer_id = 'aaaaaaaa-0000-4000-8000-000000000005' and status = 'PENDING'
+);
+update public.calendar_entries set status = 'EXPIRED'
+where organizer_id = 'aaaaaaaa-0000-4000-8000-000000000005' and status = 'PENDING';
+select pg_temp.login('ola@demo.pl');
+select lives_ok(
+  $$select * from public.create_reservation('cccccccc-0000-4000-8000-000000000001', pg_temp.slot(3, 19), 1, 5)$$,
+  'pierwsza nieopłacona rezerwacja przechodzi');
 select lives_ok(
   $$select * from public.create_reservation('cccccccc-0000-4000-8000-000000000001', pg_temp.slot(3, 20), 1, 5)$$,
   'druga nieopłacona rezerwacja przechodzi');
