@@ -1,0 +1,3 @@
+pnpm-lock.yaml
+supabase/migrations
+packages/shared/src/database.types.ts
