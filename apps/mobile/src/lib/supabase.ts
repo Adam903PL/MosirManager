@@ -29,6 +29,3 @@ if (Platform.OS !== 'web') {
     }
   });
 }
-
-/** Adres aplikacji web (mock płatności `/pay/[id]`). Na telefonie: IP komputera w sieci LAN. */
-export const webUrl = requireEnv('EXPO_PUBLIC_WEB_URL', process.env.EXPO_PUBLIC_WEB_URL);

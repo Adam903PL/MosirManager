@@ -1,10 +1,10 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Database } from '@mosir/shared';
 
 import { CountdownRing } from '@/components/CountdownRing';
+import { PaymentSheet } from '@/components/PaymentSheet';
 import { Badge, Banner, Button, Card, LoadingState } from '@/components/ui';
 import { Spacing, useAppTheme } from '@/constants/theme';
 import {
@@ -14,7 +14,7 @@ import {
   parsePgTimestamp,
   parseTstzrange,
 } from '@/lib/format';
-import { supabase, webUrl } from '@/lib/supabase';
+import { supabase } from '@/lib/supabase';
 
 type EntryStatus = Database['public']['Enums']['entry_status'];
 
@@ -142,7 +142,7 @@ export default function ReservationSummaryScreen() {
 
   const [summary, setSummary] = useState<SummaryState | null>(() => buildInitialSummary(params));
   const [loading, setLoading] = useState(() => buildInitialSummary(params) === null);
-  const [checkingStatus, setCheckingStatus] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [nowTickMs, setNowTickMs] = useState(() => Date.now());
@@ -210,31 +210,18 @@ export default function ReservationSummaryScreen() {
     }
   }, [remainingMs, summary, syncFromServer]);
 
-  const handlePay = async () => {
+  const handlePay = () => {
     if (!summary?.paymentId) {
       setError('Brak identyfikatora płatności.');
       return;
     }
     setError(null);
-    const payUrl = `${webUrl.replace(/\/$/, '')}/pay/${summary.paymentId}`;
-
-    try {
-      await WebBrowser.openBrowserAsync(payUrl);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Nie udało się otworzyć strony płatności.');
-      return;
-    }
-
-    setCheckingStatus(true);
-    await syncFromServer(summary.entryId);
-    setCheckingStatus(false);
+    setPaying(true);
   };
 
-  const handleManualCheck = async () => {
-    if (!summary) return;
-    setCheckingStatus(true);
-    await syncFromServer(summary.entryId);
-    setCheckingStatus(false);
+  const handlePaymentClosed = () => {
+    setPaying(false);
+    if (summary) void syncFromServer(summary.entryId);
   };
 
   const handleCancel = () => {
@@ -325,17 +312,7 @@ export default function ReservationSummaryScreen() {
           </Text>
 
           <View style={styles.actions}>
-            <Button
-              title={`Zapłać ${formatPln(summary.amountPln)}`}
-              loading={checkingStatus}
-              onPress={() => void handlePay()}
-            />
-            <Button
-              title="Odśwież status płatności"
-              variant="secondary"
-              loading={checkingStatus}
-              onPress={() => void handleManualCheck()}
-            />
+            <Button title={`Zapłać ${formatPln(summary.amountPln)}`} onPress={handlePay} />
             <Button
               title="Anuluj rezerwację"
               variant="ghost"
@@ -366,6 +343,26 @@ export default function ReservationSummaryScreen() {
             onPress={() => router.replace('/(tabs)/reservations')}
           />
         </Card>
+      ) : null}
+
+      {paying && summary.paymentId ? (
+        <PaymentSheet
+          paymentId={summary.paymentId}
+          entryId={summary.entryId}
+          amount={formatPln(summary.amountPln)}
+          facility={summary.facilityName}
+          period={
+            summary.startDate && summary.endDate
+              ? formatWarsawDateRange(summary.startDate, summary.endDate)
+              : ''
+          }
+          remainingMs={remainingMs}
+          onClose={handlePaymentClosed}
+          onChooseSlot={() => router.replace('/')}
+          onPaid={() =>
+            router.replace({ pathname: '/reservation/[id]', params: { id: summary.entryId } })
+          }
+        />
       ) : null}
     </ScrollView>
   );
