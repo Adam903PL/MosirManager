@@ -15,7 +15,7 @@ const statusLabels: Record<string, string> = {
   active: 'Aktywny',
   blocked: 'Zablokowany',
 };
-const selectClass = 'h-9 rounded-lg border border-input bg-background px-3 text-sm';
+const selectClass = 'ops-field';
 
 export function SchoolAdmins() {
   const [snapshot, setSnapshot] = useState<{ admins: Admin[]; schools: School[] } | null>(null);
@@ -98,8 +98,9 @@ export function SchoolAdmins() {
           {loadError || notice?.text}
         </p>
       )}
-      <section className="rounded-xl border bg-card p-5">
-        <h2 className="mb-4 text-lg font-semibold">Zaproś administratora</h2>
+      <section className="panel border-t-4 border-t-primary">
+        <p className="eyebrow mb-2">Dostęp do panelu szkoły</p>
+        <h2 className="mb-4 text-xl font-bold">Zaproś administratora</h2>
         <form onSubmit={invite}>
           <FieldGroup className="items-end sm:flex-row">
             <Field>
@@ -160,13 +161,15 @@ export function SchoolAdmins() {
       {!snapshot && !loadError && <p role="status">Ładowanie administratorów…</p>}
       {snapshot?.admins.length === 0 && <p>Nie ma jeszcze administratorów szkół.</p>}
       {snapshot?.admins.map((admin) => (
-        <article key={admin.user_id} className="flex flex-col gap-4 rounded-xl border bg-card p-5">
+        <article key={admin.user_id} className="panel flex flex-col gap-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="font-semibold">{admin.display_name || admin.email}</h2>
               <p className="text-sm text-muted-foreground">{admin.email}</p>
             </div>
-            <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">
+            <span
+              className={`status-pill ${admin.status === 'active' ? 'status-free' : admin.status === 'blocked' ? 'status-alert' : 'status-pending'}`}
+            >
               {statusLabels[admin.status] || admin.status}
             </span>
           </div>
