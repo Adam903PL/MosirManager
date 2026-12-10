@@ -193,6 +193,25 @@ settings(key text pk, value jsonb)   -- m.in. demo_time_offset
 | `issue_service_code(facility)` | super_admin | credential SERVICE ważny 30 min. |
 | `set_demo_time(offset)` | super_admin | ustawia offset i woła `expire_pending()`. |
 
+### Kontrakt RPC – zaimplementowane (migracja `20261210120000_rpc_booking.sql`)
+Wywołanie: `supabase.rpc('nazwa', { p_... })`. Funkcje `returns table` zwracają **tablicę** wierszy.
+Błędy: `error.message` jest po polsku i gotowe do pokazania w UI; `error.code`: `23P01` termin zajęty,
+`42501` brak uprawnień, `P0002` nie istnieje, `P0001` reguła biznesowa.
+
+| RPC | Kto | Zwraca |
+|---|---|---|
+| `get_availability(p_facility_id, p_from, p_to)` | authenticated | `[{ slot_start, slot_end }]` – wolne sloty 60 min, zakres ≤ 31 dni |
+| `create_reservation(p_facility_id, p_start, p_hours, p_people)` | authenticated | `[{ entry_id, payment_id, amount_pln, expires_at, server_now }]` |
+| `confirm_payment(p_payment_id, p_provider_tx_id)` | **service_role** (route handler `/pay`) | `[{ payment_status, entry_id }]` – `PAID` albo `REFUNDED` (po wygaśnięciu) |
+| `cancel_reservation(p_entry_id)` | właściciel / super_admin | `'CANCELLED'` (PAID → zwrot, kody unieważnione) |
+| `validate_access(p_device_id, p_device_secret, p_code)` | anon/authenticated | `[{ granted, reason }]` – sekret urządzenia czyta serwer Next z `device_secrets` przez `admin.ts` |
+| `set_demo_time(p_offset interval)` | super_admin | nowe `app_now()`; „+15 min” = obecny offset + 15 min, reset = `'0'` |
+| `expire_pending()` | authenticated (+ pg_cron co minutę) | liczba wygaszonych |
+
+Mock bramki: „Zapłać” → route handler → `confirm_payment`; „Anuluj” → nic nie robi (S2: rezerwacja wygaśnie po 15 min).
+Odczyty bez RPC (RLS): `facilities`, `operator_hours`, `access_paths`+`devices`, moje `calendar_entries`/`payments`/`access_credentials`, `notifications`, `settings`.
+Jeszcze NIE ma: `add_school_block`/`preview_school_block`/`resolve_conflict` (S3), `report_device_status`/`remote_open`/`issue_service_code` (S7), `create_series` (S4).
+
 ### Reguły czasu i kodów
 - Sloty 60 min od pełnej godziny, rezerwacja 1–3 h. Strefa czasowa: **Europe/Warsaw** (uwaga na DST 28.03.2027).
 - Okno operatora (seed): pn–pt 16:00–22:00, sob–nd 8:00–22:00. Czas szkoły (seed): pn–pt 7:30–16:00 jako SCHOOL_BLOCK.
@@ -378,6 +397,8 @@ Nie rób UI, dopóki migracja i seed nie przechodzą `supabase db reset`.
 - pnpm 12 ignoruje `node-linker` w `.npmrc` → `nodeLinker: hoisted` jest w `pnpm-workspace.yaml`.
 - `packages/shared` konsumowany jako źródło TS (bez builda); Next ma `transpilePackages`.
 - Seed liczy daty względem dnia uruchomienia; rezerwacja Jana pod S3 jest w sobotę **za tydzień** (≥ 72 h → zwykła, nieawaryjna blokada).
+- Uprawnienia funkcji: globalne `alter default privileges for role postgres revoke execute on functions from public` – nowa funkcja w `public` nie jest wywoływalna przez nikogo poza `postgres`/`service_role`, dopóki nie dostanie `grant execute`. Funkcje pomocnicze w testach też potrzebują grantu.
+- Testy pgTAP: `supabase/tests/database/*.test.sql`, logowanie w teście przez `request.jwt.claims` + `role`, zegar przez `settings.demo_time_offset`.
 - *(dopisuj kolejne decyzje tutaj)*
 
 ---

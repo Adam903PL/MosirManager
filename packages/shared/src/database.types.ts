@@ -502,6 +502,30 @@ isOneToOne: false
             "app_now":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"cancel_reservation":
+{ Args: { "p_entry_id": string }; Returns: Database["public"]['Enums']["entry_status"]
+                           },
+"confirm_payment":
+{ Args: { "p_payment_id": string,"p_provider_tx_id": string }; Returns: {
+              "entry_id": string,"payment_status": Database["public"]['Enums']["payment_status"]
+            }[]
+                           },
+"create_reservation":
+{ Args: { "p_facility_id": string,"p_hours": number,"p_people": number,"p_start": string }; Returns: {
+              "amount_pln": number,"entry_id": string,"expires_at": string,"payment_id": string,"server_now": string
+            }[]
+                           },
+"expire_pending":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"generate_pin":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"get_availability":
+{ Args: { "p_facility_id": string,"p_from": string,"p_to": string }; Returns: {
+              "slot_end": string,"slot_start": string
+            }[]
+                           },
 "is_facility_admin":
 { Args: { "p_facility_id": string }; Returns: boolean
                            },
@@ -510,6 +534,17 @@ isOneToOne: false
                            },
 "is_super_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"issue_credential":
+{ Args: { "p_entry_id": string,"p_facility_id": string,"p_kind": Database["public"]['Enums']["credential_kind"],"p_valid_from": string,"p_valid_to": string }; Returns: string
+                           },
+"set_demo_time":
+{ Args: { "p_offset": string }; Returns: string
+                           },
+"validate_access":
+{ Args: { "p_code": string,"p_device_id": string,"p_device_secret": string }; Returns: {
+              "granted": boolean,"reason": string
+            }[]
                            }
           }
           Enums: {
