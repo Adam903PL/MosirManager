@@ -1,3 +1,1 @@
-// Plik generowany: `pnpm db:types`. Nie edytuj ręcznie.
-export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
-export type Database = Record<string, never>;
+{"_tag":"Error","error":{"code":"DbConnectError","message":"failed to connect to postgres: failed to connect to `host=127.0.0.1 user=postgres database=postgres`: server error (FATAL: password authentication failed for user \"postgres\" (SQLSTATE 28P01))"}}
