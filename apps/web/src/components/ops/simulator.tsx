@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { DemoClock } from './demo-clock';
 import { DEVICE_KIND_LABEL, fetchFacilities, type OpsDevice, type OpsFacility } from './facilities';
+import { fetchLightStates } from './light-state';
 import { usePolling } from './use-polling';
 
 type AccessResult = {
@@ -38,11 +39,21 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
 export function Simulator() {
   const supabase = useMemo(() => createClient(), []);
   const [facilities, setFacilities] = useState<OpsFacility[]>([]);
+  const [lights, setLights] = useState<Record<string, boolean>>({});
   const [facilityId, setFacilityId] = useState<string | null>(null);
   const [deviceId, setDeviceId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setFacilities(await fetchFacilities(supabase));
+    const now = await supabase.rpc('app_now');
+    if (now.error) throw new Error(now.error.message);
+    const nextFacilities = await fetchFacilities(supabase);
+    const nextLights = await fetchLightStates(
+      supabase,
+      nextFacilities.flatMap((f) => f.devices.filter((d) => d.kind === 'LIGHT').map((d) => d.id)),
+      now.data,
+    );
+    setFacilities(nextFacilities);
+    setLights(nextLights);
   }, [supabase]);
   const loadError = usePolling(load, 3000);
 
@@ -110,6 +121,8 @@ export function Simulator() {
                     </span>
                     <span className="block text-xs opacity-100">
                       {DEVICE_KIND_LABEL[d.kind]}
+                      {d.kind === 'LIGHT' &&
+                        ` · Światło: ${lights[d.id] ? 'włączone' : 'wyłączone'}`}
                       {d.pathPosition === null && ' · poza ścieżką'}
                       {!d.online && ' · offline'}
                       {d.battery_pct !== null && ` · bateria ${d.battery_pct}%`}
@@ -127,10 +140,23 @@ export function Simulator() {
       </aside>
 
       <div className="space-y-6">
-        <DemoClock />
+        <DemoClock onChanged={load} />
         {device && facility ? (
           <>
-            <LockPanel key={device.id} device={device} facilityName={facility.name} />
+            {device.kind === 'LIGHT' ? (
+              <section className="panel">
+                <h2 className="text-lg font-semibold">{device.name}</h2>
+                <p className="mt-3 text-sm">
+                  Światło: {lights[device.id] ? 'włączone' : 'wyłączone'}
+                </p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Automatycznie włączane na czas opłaconej rezerwacji i wyłączane 5 minut po jej
+                  końcu.
+                </p>
+              </section>
+            ) : (
+              <LockPanel key={device.id} device={device} facilityName={facility.name} />
+            )}
             <DeviceStatusPanel key={`status-${device.id}`} device={device} onReported={load} />
           </>
         ) : (

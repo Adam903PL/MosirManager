@@ -104,8 +104,8 @@ Kontrakt nowych RPC: `CLAUDE.md` sekcja 5, „Kontrakt RPC – poprawki po oceni
 | D13 | Światło S8 (`LIGHT_ON` / `LIGHT_OFF`)                                                                                             | DB     |      |
 | D14 | `school_timetable` + `extend_school_timetable`                                                                                    | DB     |      |
 | D15 | Retencja `purge_old_data`                                                                                                         | DB     |      |
-| W7  | Pulpit: pasek KPI; `/admin/raport` (CSV, wydruk); salda w osobnej zakładce; okno „Awaryjnie” przy otwarciu w czasie lekcji        | Web    |      |
-| W8  | `/school`: ostatnie zdarzenia, raport szkoły, podgląd planu lekcji; stan światła w pulpicie i symulatorze                         | Web    |      |
+| W7  | Pulpit: pasek KPI; `/admin/raport` (CSV, wydruk); salda w osobnej zakładce; okno „Awaryjnie” przy otwarciu w czasie lekcji        | Codex (task_40ddd99f33d1) | ✅ typecheck, lint, build i 29 unit; Cloud: KPI, raport/CSV, dialog druku i awaryjny dostęp; szkoła/symulator do próby koordynatora (odmowa zatwierdzenia Orca) |
+| W8  | `/school`: ostatnie zdarzenia, raport szkoły, podgląd planu lekcji; stan światła w pulpicie i symulatorze                         | Codex (task_40ddd99f33d1) | ✅ typecheck, lint, build i 29 unit; Cloud: KPI, raport/CSV, dialog druku i awaryjny dostęp; szkoła/symulator do próby koordynatora (odmowa zatwierdzenia Orca) |
 | M6  | Mobile: logika do `src/lib` z testami `node --test`, podział ekranów 935/821 linii, ukrycie karty demo przy `demo_payments=false` | Mobile |      |
 | X6  | Dokumenty, speech, Q&A, DECISIONS, AI_LOG, liczby testów i próby                                                                  | DB     |      |
 

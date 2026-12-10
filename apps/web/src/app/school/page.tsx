@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { BlockForm } from './block-form';
 import { BlockList } from './block-list';
 import { groupSchoolBlocks } from './school-blocks';
+import { SchoolOverview } from './school-overview';
 
 type SchoolPageProps = {
   searchParams: Promise<{ facility?: string; week?: string }>;
@@ -234,6 +235,7 @@ async function SchoolCalendar({ searchParams }: SchoolPageProps) {
         <BlockForm key={facility.id} facilityId={facility.id} />
       </div>
       <BlockList key={facility.id} blocks={removableBlocks} facilityName={facility.name} />
+      <SchoolOverview facilityIds={(facilities ?? []).map((row) => row.id)} />
     </section>
   );
 }

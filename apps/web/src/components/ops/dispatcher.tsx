@@ -5,6 +5,7 @@ import { parseTstzrange, type Database } from '@mosir/shared';
 import { createClient } from '@/lib/supabase/client';
 import { formatDateTime, formatShort, formatTime } from '@/lib/ops/time';
 import { IsoModel } from '@/components/iso-model';
+import { PilotKpis } from './pilot-report';
 import { DemoClock } from './demo-clock';
 import {
   ACCESS_MODE_LABEL,
@@ -14,6 +15,10 @@ import {
   type OpsFacility,
 } from './facilities';
 import { usePolling } from './use-polling';
+import { EventLog, EVENT_LABEL, type LogEvent } from './event-log';
+import { EmergencyAccess, type EmergencyAction } from './emergency-access';
+import { isLessonInProgress } from '@/lib/ops/device-state';
+import { fetchLightStates } from './light-state';
 
 type EventType = Database['public']['Enums']['event_type'];
 type Named = { name: string } | null;
@@ -35,7 +40,6 @@ type Alert = {
   facility: Named;
   device: Named;
 };
-type OpsEvent = { id: number; at: string; type: EventType; facility: Named; device: Named };
 type ServiceTask = {
   id: string;
   description: string;
@@ -49,34 +53,15 @@ type Snapshot = {
   facilities: OpsFacility[];
   reservations: CurrentReservation[];
   alerts: Alert[];
-  events: OpsEvent[];
+  events: LogEvent[];
+  lights: Record<string, boolean>;
   tasks: ServiceTask[];
 };
 
-const EVENT_LABEL: Record<EventType, string> = {
-  OPEN_OK: 'Otwarcie kodem',
-  OPEN_DENIED: 'Odmowa wejścia',
-  WRONG_CODE: 'Błędny kod',
-  ALERT_BRUTE_FORCE: 'Alert: seria błędnych kodów',
-  ALERT_BATTERY: 'Alert: niska bateria',
-  ALERT_OFFLINE: 'Alert: urządzenie offline',
-  REMOTE_OPEN: 'Zdalne otwarcie',
-  SERVICE_CODE: 'Kod serwisowy',
-  LIGHT_ON: 'Światło włączone',
-  LIGHT_OFF: 'Światło wyłączone',
-  INTERCOM_CALL: 'Domofon',
-  BLOCK_CONFLICT: 'Kolizja z blokadą szkoły',
-};
-
-const ALERT_EVENTS: ReadonlySet<EventType> = new Set([
-  'ALERT_BRUTE_FORCE',
-  'ALERT_BATTERY',
-  'ALERT_OFFLINE',
-]);
-const DENIED_EVENTS: ReadonlySet<EventType> = new Set(['WRONG_CODE', 'OPEN_DENIED']);
-
 function errorText(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+  return e && typeof e === 'object' && 'message' in e && typeof e.message === 'string'
+    ? e.message
+    : String(e);
 }
 
 /** Pulpit dyspozytora MOSiR: kafelki obiektów, alerty, zadania serwisu i log zdarzeń (odświeżanie co 3 s). */
@@ -85,6 +70,7 @@ export function Dispatcher() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [serviceCodes, setServiceCodes] = useState<Record<string, ServiceCode>>({});
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [emergency, setEmergency] = useState<EmergencyAction | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -112,7 +98,9 @@ export function Dispatcher() {
         .order('created_at', { ascending: false }),
       supabase
         .from('events')
-        .select('id, at, type, facility:facilities(name), device:devices(name)')
+        .select('id, at, type, payload, entry_id, facility:facilities(name), device:devices(name)')
+        .lte('at', instant)
+        .order('at', { ascending: false })
         .order('id', { ascending: false })
         .limit(30),
       supabase
@@ -131,6 +119,11 @@ export function Dispatcher() {
       alerts: alerts.data ?? [],
       events: events.data ?? [],
       tasks: tasks.data ?? [],
+      lights: await fetchLightStates(
+        supabase,
+        facilities.flatMap((f) => f.devices.filter((d) => d.kind === 'LIGHT').map((d) => d.id)),
+        instant,
+      ),
     });
   }, [supabase]);
 
@@ -150,28 +143,65 @@ export function Dispatcher() {
     }
   }
 
+  async function accessAction(
+    key: string,
+    label: string,
+    action: (reason?: string) => Promise<string>,
+  ) {
+    setBusyKey(key);
+    setNotice(null);
+    try {
+      setNotice({ ok: true, text: await action() });
+      await load();
+    } catch (error) {
+      if (isLessonInProgress(error)) {
+        setEmergency({
+          label,
+          execute: async (reason) => {
+            setNotice({ ok: true, text: await action(reason) });
+            void load().catch((error) =>
+              setNotice({
+                ok: false,
+                text: `Wykonano akcję, ale odświeżenie nie powiodło się: ${errorText(error)}`,
+              }),
+            );
+          },
+        });
+      } else setNotice({ ok: false, text: errorText(error) });
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
   function remoteOpen(deviceId: string, deviceName: string) {
-    return run(`open-${deviceId}`, async () => {
+    return accessAction(`open-${deviceId}`, `Zdalne otwarcie: ${deviceName}`, async (reason) => {
       const { error } = await supabase.rpc('remote_open', {
         p_device_id: deviceId,
-        p_reason: 'Dyspozytor – pulpit MOSiR',
+        p_reason: reason ?? 'Dyspozytor – pulpit MOSiR',
+        p_emergency: reason !== undefined,
       });
-      if (error) throw new Error(error.message);
+      if (error) throw error;
       return `Otwarto zdalnie: ${deviceName}.`;
     });
   }
 
   function issueServiceCode(facility: OpsFacility) {
-    return run(`code-${facility.id}`, async () => {
-      const { data, error } = await supabase.rpc('issue_service_code', {
-        p_facility_id: facility.id,
-      });
-      if (error) throw new Error(error.message);
-      const code = data[0];
-      if (!code) throw new Error('Baza nie zwróciła kodu serwisowego.');
-      setServiceCodes((prev) => ({ ...prev, [facility.id]: code }));
-      return `Kod serwisowy dla „${facility.name}” ważny do ${formatTime(code.valid_to)}.`;
-    });
+    return accessAction(
+      `code-${facility.id}`,
+      `Kod serwisowy (30 min): ${facility.name}`,
+      async (reason) => {
+        const { data, error } = await supabase.rpc('issue_service_code', {
+          p_facility_id: facility.id,
+          p_emergency: reason !== undefined,
+          ...(reason !== undefined ? { p_reason: reason } : {}),
+        });
+        if (error) throw error;
+        const code = data[0];
+        if (!code) throw new Error('Baza nie zwróciła kodu serwisowego.');
+        setServiceCodes((prev) => ({ ...prev, [facility.id]: code }));
+        return `Kod serwisowy dla „${facility.name}” ważny do ${formatTime(code.valid_to)}.`;
+      },
+    );
   }
 
   function setAlertStatus(alert: Alert, status: 'ACK' | 'RESOLVED') {
@@ -210,6 +240,7 @@ export function Dispatcher() {
 
   return (
     <div className="space-y-6">
+      {emergency && <EmergencyAccess action={emergency} onClose={() => setEmergency(null)} />}
       <div className="space-y-3">
         <DemoClock onChanged={load} />
         <div className="flex flex-col justify-center gap-2">
@@ -228,6 +259,8 @@ export function Dispatcher() {
           )}
         </div>
       </div>
+
+      <PilotKpis />
 
       <section>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -285,6 +318,13 @@ export function Dispatcher() {
                     (device) => device.battery_pct !== null && device.battery_pct < 20,
                   ) && <span className="font-semibold text-destructive"> · Niska bateria</span>}
                 </p>
+                {f.devices
+                  .filter((d) => d.kind === 'LIGHT')
+                  .map((d) => (
+                    <p key={d.id} className="mt-2 text-sm font-medium">
+                      Światło: {snapshot.lights[d.id] ? 'włączone' : 'wyłączone'}
+                    </p>
+                  ))}
                 <details className="mt-3 border-t pt-3">
                   <summary className="cursor-pointer text-xs font-semibold text-primary">
                     Urządzenia i dostęp
@@ -322,7 +362,7 @@ export function Dispatcher() {
                           {LOCK_KINDS.has(d.kind) && (
                             <button
                               type="button"
-                              disabled={busyKey !== null}
+                              disabled={busyKey !== null || emergency !== null}
                               onClick={() => void remoteOpen(d.id, d.name)}
                               className="ops-button"
                             >
@@ -340,7 +380,7 @@ export function Dispatcher() {
                   <div className="mt-3 border-t border-border pt-3">
                     <button
                       type="button"
-                      disabled={busyKey !== null}
+                      disabled={busyKey !== null || emergency !== null}
                       onClick={() => void issueServiceCode(f)}
                       className="ops-primary w-full"
                     >
@@ -397,7 +437,7 @@ export function Dispatcher() {
                     {a.status === 'OPEN' && (
                       <button
                         type="button"
-                        disabled={busyKey !== null}
+                        disabled={busyKey !== null || emergency !== null}
                         onClick={() => void setAlertStatus(a, 'ACK')}
                         className="ops-button"
                       >
@@ -406,7 +446,7 @@ export function Dispatcher() {
                     )}
                     <button
                       type="button"
-                      disabled={busyKey !== null}
+                      disabled={busyKey !== null || emergency !== null}
                       onClick={() => void setAlertStatus(a, 'RESOLVED')}
                       className="ops-primary"
                     >
@@ -439,7 +479,7 @@ export function Dispatcher() {
                 </div>
                 <button
                   type="button"
-                  disabled={busyKey !== null}
+                  disabled={busyKey !== null || emergency !== null}
                   onClick={() => void completeTask(t)}
                   className="ops-primary"
                 >
@@ -455,35 +495,7 @@ export function Dispatcher() {
 
         <section className="panel">
           <h2 className="mb-3 text-lg font-semibold">Log zdarzeń</h2>
-          <ol className="divide-y divide-border rounded-lg border border-border bg-card text-sm">
-            {snapshot.events.map((e) => (
-              <li key={e.id} className="flex gap-3 px-3 py-2">
-                <span className="w-28 shrink-0 font-mono text-xs text-muted-foreground">
-                  {formatShort(e.at)}
-                </span>
-                <span className="min-w-0">
-                  <span
-                    className={`font-medium ${
-                      ALERT_EVENTS.has(e.type)
-                        ? 'text-destructive'
-                        : DENIED_EVENTS.has(e.type)
-                          ? 'text-[var(--status-pending-fg)]'
-                          : ''
-                    }`}
-                  >
-                    {EVENT_LABEL[e.type]}
-                  </span>
-                  <span className="block text-xs text-muted-foreground">
-                    {e.facility?.name ?? '–'}
-                    {e.device && ` · ${e.device.name}`}
-                  </span>
-                </span>
-              </li>
-            ))}
-            {snapshot.events.length === 0 && (
-              <li className="px-3 py-2 text-muted-foreground">Brak zdarzeń.</li>
-            )}
-          </ol>
+          <EventLog events={snapshot.events} />
         </section>
       </div>
     </div>
