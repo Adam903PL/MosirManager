@@ -1,7 +1,7 @@
 -- S1/S6: kody dostępu na zamkach, ścieżka wejścia, okno ważności, brute force.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(16);
 
 create function pg_temp.slot(p_isodow int, p_hour int, p_minute int default 0, p_weeks int default 1) returns timestamptz language sql as $$
   select (((now() at time zone 'Europe/Warsaw')::date
@@ -22,12 +22,16 @@ grant execute on function pg_temp.set_clock(timestamptz) to anon, authenticated,
 grant execute on function pg_temp.try_code(uuid, text) to anon, authenticated, service_role;
 
 -- Seed: Jan ma PIN 482913 na Orlik Husarska, sobota 10–12 (kod działa od 9:50).
+-- Każdy nieważny kod dostaje ten sam komunikat – zamek nie zdradza, czy PIN istnieje.
 select is(pg_temp.try_code('dddddddd-0000-4000-8000-000000000011', '482913'),
-          'Kod nie jest aktywny o tej porze.', 'kod przed terminem nie otwiera bramy');
+          'Nieprawidłowy kod.', 'kod przed terminem nie otwiera bramy');
+select is((select payload ->> 'reason' from public.events
+           where device_id = 'dddddddd-0000-4000-8000-000000000011' order by id desc limit 1),
+          'outside_window', 'dyspozytor widzi w logu, że kod istnieje, ale jest poza oknem');
 
 select pg_temp.set_clock(pg_temp.slot(6, 9, 45));
 select is(pg_temp.try_code('dddddddd-0000-4000-8000-000000000011', '482913'),
-          'Kod nie jest aktywny o tej porze.', '15 min przed startem kod jeszcze nie działa');
+          'Nieprawidłowy kod.', '15 min przed startem kod jeszcze nie działa');
 
 select pg_temp.set_clock(pg_temp.slot(6, 9, 55));
 select is(pg_temp.try_code('dddddddd-0000-4000-8000-000000000011', '482913'),
@@ -45,19 +49,24 @@ select is((select count(*) from public.events
            where device_id = 'dddddddd-0000-4000-8000-000000000011' and type = 'OPEN_OK' and at = public.app_now()),
           2::bigint, 'każde otwarcie trafia do logu zdarzeń');
 
--- S6: 5 błędnych kodów w 10 min → alert u dyspozytora (jeden, bez duplikatów)
-select pg_temp.try_code('dddddddd-0000-4000-8000-000000000031', '000000') from generate_series(1, 4);
+-- S6: 5 nieudanych prób w 10 min na obiekcie → alert + lockout (liczone na cały obiekt, nie na drzwi)
+select pg_temp.try_code('dddddddd-0000-4000-8000-000000000031', '000000') from generate_series(1, 2);
+select pg_temp.try_code('dddddddd-0000-4000-8000-000000000033', '000000') from generate_series(1, 2);
 select is((select count(*) from public.alerts
-           where device_id = 'dddddddd-0000-4000-8000-000000000031' and type = 'ALERT_BRUTE_FORCE'),
+           where facility_id = 'cccccccc-0000-4000-8000-000000000003' and type = 'ALERT_BRUTE_FORCE'),
           0::bigint, '4 błędne kody nie wywołują alertu');
-select pg_temp.try_code('dddddddd-0000-4000-8000-000000000031', '000000');
+select pg_temp.try_code('dddddddd-0000-4000-8000-000000000034', '000000');
 select is((select count(*) from public.alerts
-           where device_id = 'dddddddd-0000-4000-8000-000000000031' and type = 'ALERT_BRUTE_FORCE' and status = 'OPEN'),
-          1::bigint, 'piąty błędny kod → alert brute force');
-select pg_temp.try_code('dddddddd-0000-4000-8000-000000000031', '000000');
+           where facility_id = 'cccccccc-0000-4000-8000-000000000003' and type = 'ALERT_BRUTE_FORCE' and status = 'OPEN'),
+          1::bigint, 'piąta nieudana próba (na różnych drzwiach obiektu) → alert brute force');
+select is(pg_temp.try_code('dddddddd-0000-4000-8000-000000000031', '306158'),
+          'Zbyt wiele błędnych prób. Spróbuj za kilka minut albo użyj domofonu.', 'w czasie lockoutu obiekt odrzuca każdy kod');
 select is((select count(*) from public.alerts
-           where device_id = 'dddddddd-0000-4000-8000-000000000031' and type = 'ALERT_BRUTE_FORCE'),
-          1::bigint, 'kolejne błędy nie dublują alertu');
+           where facility_id = 'cccccccc-0000-4000-8000-000000000003' and type = 'ALERT_BRUTE_FORCE'),
+          1::bigint, 'kolejne próby nie dublują alertu');
+select pg_temp.set_clock(pg_temp.slot(6, 10, 6));
+select is(pg_temp.try_code('dddddddd-0000-4000-8000-000000000031', '000000'),
+          'Nieprawidłowy kod.', 'po 10 min lockout mija');
 
 -- Anulowana rezerwacja = martwy kod
 select pg_temp.set_clock(now());
