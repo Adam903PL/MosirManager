@@ -198,10 +198,21 @@ unieważnionych kodów ani blokad. Daty w seedzie zależą od dnia jego uruchomi
 3. **MOSiR (`mosir@demo.pl`, `demo1234`), `/login`:** kliknij **„Zaloguj”** i zobacz `/admin`.
    W `/school` MOSiR może wybrać wszystkie pięć obiektów.
 
-Ścieżka bonusowa z sekcji 9 briefu: MOSiR zaprasza nowy, nieużywany adres dyrektora, kopiuje link,
-a nowy dyrektor otwiera go w oknie prywatnym, ustawia własne hasło i widzi wyłącznie przypisaną szkołę.
-**Ekran `/admin/admins` i przyjęcie zaproszenia (WA5) są jeszcze w przygotowaniu w bieżącym kodzie**;
-do tego czasu pokazuj bonus na istniejących kontach powyżej. Nowy dyrektor nie używa hasła kont demo.
+4. **MOSiR, `/admin`:** kliknij **„Administratorzy”**, aby przejść do `/admin/admins`.
+   W sekcji **„Zaproś administratora”** wpisz nowy, nieużywany adres w polu **„E-mail”**,
+   wybierz **„Szkoła Podstawowa A”** w polu **„Szkoła”** i kliknij **„Utwórz zaproszenie”**.
+5. Przy polu **„Link zaproszenia”** kliknij **„Kopiuj”**. Link przekaż dyrektorowi;
+   aplikacja nie wysyła wiadomości e-mail.
+6. **Nowy dyrektor, okno incognito/prywatne:** otwórz skopiowany link. Na ekranie
+   **„Przyjmij zaproszenie”** wpisz własne hasło w polach **„Nowe hasło (minimum 8 znaków)”**
+   i **„Powtórz hasło”**, następnie kliknij **„Ustaw hasło i przejdź do panelu”**.
+   Nowy dyrektor nie używa hasła kont demo.
+7. Po przekierowaniu do `/school` wybór **„Obiekt”** zawiera tylko Orlik ul. Husarska i Salę SP A,
+   czyli obiekty przypisanej szkoły. W sesji MOSiR na `/admin/admins` status nowego dyrektora
+   zmienia się z **„Zaproszony”** na **„Aktywny”**.
+
+Istniejące konto mieszkańca (np. `jan@demo.pl`) **nie zostanie dyrektorem przez zaproszenie**.
+Użyj nowego adresu; zaproszenie istniejącego dyrektora może przypisać mu kolejną szkołę.
 
 ## Testy
 
