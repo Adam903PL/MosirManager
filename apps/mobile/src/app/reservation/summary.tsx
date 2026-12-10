@@ -210,6 +210,10 @@ export default function ReservationSummaryScreen() {
     }
   }, [remainingMs, summary, syncFromServer]);
 
+  const showPaidTicket = useCallback(() => {
+    router.replace({ pathname: '/reservation/[id]', params: { id: params.entryId } });
+  }, [router, params.entryId]);
+
   const handlePay = () => {
     if (!summary?.paymentId) {
       setError('Brak identyfikatora płatności.');
@@ -349,7 +353,11 @@ export default function ReservationSummaryScreen() {
         <PaymentSheet
           paymentId={summary.paymentId}
           entryId={summary.entryId}
-          amount={formatPln(summary.amountPln)}
+          amountPln={summary.amountPln}
+          onTopUp={() => {
+            setPaying(false);
+            router.push('/wallet');
+          }}
           facility={summary.facilityName}
           period={
             summary.startDate && summary.endDate
@@ -359,9 +367,7 @@ export default function ReservationSummaryScreen() {
           remainingMs={remainingMs}
           onClose={handlePaymentClosed}
           onChooseSlot={() => router.replace('/')}
-          onPaid={() =>
-            router.replace({ pathname: '/reservation/[id]', params: { id: summary.entryId } })
-          }
+          onPaid={showPaidTicket}
         />
       ) : null}
     </ScrollView>

@@ -37,6 +37,7 @@ function RootNavigator() {
       </Stack.Protected>
       <Stack.Protected guard={!!session}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="wallet" options={{ title: 'Saldo' }} />
         <Stack.Screen name="facility/[id]" options={{ title: 'Obiekt' }} />
         <Stack.Screen name="reservation/summary" options={{ title: 'Podsumowanie' }} />
         <Stack.Screen name="reservation/[id]" options={{ title: 'Bilet wstępu' }} />

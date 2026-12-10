@@ -18,13 +18,10 @@ import Svg, { Path } from 'react-native-svg';
 
 import { Button } from '@/components/ui';
 import { MonoFont, Radius, Spacing } from '@/constants/theme';
-import { formatCountdownMmSs } from '@/lib/format';
+import { formatCountdownMmSs, formatPln } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 
-const paymentSource = {
-  label: 'Karta demo',
-  pay: (paymentId: string) => supabase.rpc('pay_reservation', { p_payment_id: paymentId }),
-};
+type PaymentSource = 'WALLET' | 'CARD';
 
 type PaymentState =
   { phase: 'ready' | 'processing' | 'success' } | { phase: 'error' | 'expired'; message: string };
@@ -125,7 +122,8 @@ function PaymentMark({
 type Props = {
   paymentId: string;
   entryId: string;
-  amount: string;
+  amountPln: number;
+  onTopUp: () => void;
   facility: string;
   period: string;
   remainingMs: number;
@@ -137,7 +135,8 @@ type Props = {
 export function PaymentSheet({
   paymentId,
   entryId,
-  amount,
+  amountPln,
+  onTopUp,
   facility,
   period,
   remainingMs,
@@ -148,11 +147,26 @@ export function PaymentSheet({
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const [state, setState] = useState<PaymentState>({ phase: 'ready' });
+  const amount = formatPln(amountPln);
+  const [balance, setBalance] = useState<number | null>(null);
+  const [balanceLoading, setBalanceLoading] = useState(true);
+  const [selection, setSelection] = useState<PaymentSource | null>(null);
+  const sufficient = balance !== null && balance >= amountPln;
+  const source = sufficient ? (selection ?? 'WALLET') : 'CARD';
+  const [paidSource, setPaidSource] = useState<PaymentSource | null>(null);
   const submitting = useRef(false);
   const mounted = useRef(false);
   useEffect(() => {
+    let active = true;
     mounted.current = true;
+    void supabase.rpc('wallet_balance').then(({ data }) => {
+      if (active) {
+        setBalance(data);
+        setBalanceLoading(false);
+      }
+    });
     return () => {
+      active = false;
       mounted.current = false;
     };
   }, []);
@@ -176,13 +190,28 @@ export function PaymentSheet({
     setState({ phase: 'processing' });
     try {
       const [{ data, error }] = await Promise.all([
-        paymentSource.pay(paymentId),
+        supabase.rpc('pay_reservation', { p_payment_id: paymentId, p_source: source }),
         new Promise<void>((resolve) => setTimeout(resolve, reducedMotion ? 0 : 1200)),
       ]);
       if (!mounted.current) return;
       if (error) {
-        setState({ phase: error.code === 'P0001' ? 'expired' : 'error', message: error.message });
+        if (error.message.startsWith('Za mało środków')) {
+          const refreshed = await supabase.rpc('wallet_balance');
+          if (!mounted.current) return;
+          setBalance(refreshed.data);
+          setSelection('CARD');
+        }
+        setState({
+          phase: error.message.startsWith('Czas na płatność minął') ? 'expired' : 'error',
+          message: error.message,
+        });
       } else if (data?.[0]?.payment_status === 'PAID' && data[0].entry_id === entryId) {
+        setPaidSource(source);
+        if (source === 'WALLET') {
+          const refreshed = await supabase.rpc('wallet_balance');
+          if (!mounted.current) return;
+          setBalance(refreshed.data);
+        }
         setState({ phase: 'success' });
       } else {
         setState({
@@ -212,7 +241,7 @@ export function PaymentSheet({
   return (
     <Modal
       transparent
-      animationType="fade"
+      animationType={reducedMotion ? 'none' : 'fade'}
       onRequestClose={() => {
         if (phase === 'success') onPaid();
         else if (phase !== 'processing') onClose();
@@ -249,10 +278,62 @@ export function PaymentSheet({
               <Text style={styles.facility}>{facility}</Text>
               <Text style={styles.period}>{period}</Text>
               <View style={styles.rule} />
-              <View style={styles.row}>
-                <Text style={styles.label}>Źródło płatności</Text>
-                <Text style={styles.value}>{paymentSource.label}</Text>
-              </View>
+              {phase === 'ready' || phase === 'error' ? (
+                <View
+                  accessibilityRole="radiogroup"
+                  accessibilityLabel="Źródło płatności"
+                  style={styles.choices}
+                >
+                  <Text style={styles.value}>Źródło płatności</Text>
+                  <Button
+                    title={
+                      balance === null
+                        ? balanceLoading
+                          ? 'Wczytywanie salda…'
+                          : 'Saldo niedostępne'
+                        : `Saldo (${formatPln(balance)})`
+                    }
+                    accessibilityRole="radio"
+                    aria-checked={source === 'WALLET'}
+                    aria-disabled={!sufficient}
+                    disabled={!sufficient}
+                    variant={source === 'WALLET' ? 'primary' : 'secondary'}
+                    onPress={() => setSelection('WALLET')}
+                  />
+                  <Button
+                    title="Karta demo"
+                    accessibilityRole="radio"
+                    aria-checked={source === 'CARD' && !balanceLoading}
+                    variant={source === 'CARD' && !balanceLoading ? 'primary' : 'secondary'}
+                    disabled={balanceLoading}
+                    onPress={() => setSelection('CARD')}
+                  />
+                  {balance !== null && !sufficient && (
+                    <>
+                      <Text style={styles.label}>
+                        Do zapłaty z salda brakuje {formatPln(amountPln - balance)}.
+                      </Text>
+                      <Button title="Doładuj" variant="secondary" onPress={onTopUp} />
+                    </>
+                  )}
+                </View>
+              ) : (
+                phase !== 'expired' && (
+                  <View style={styles.row}>
+                    <Text style={styles.label}>Źródło płatności</Text>
+                    <Text style={styles.value}>
+                      {(paidSource ?? source) === 'WALLET' ? 'Saldo' : 'Karta demo'}
+                    </Text>
+                  </View>
+                )
+              )}
+              {phase === 'success' && paidSource === 'WALLET' && (
+                <Text accessibilityLiveRegion="polite" style={styles.value}>
+                  {balance === null
+                    ? 'Nie udało się odświeżyć salda.'
+                    : `Saldo po płatności: ${formatPln(balance)}`}
+                </Text>
+              )}
               {(phase === 'ready' || phase === 'error') && (
                 <View style={styles.row}>
                   <Text style={styles.label}>Czas na płatność</Text>
@@ -271,6 +352,7 @@ export function PaymentSheet({
             {(phase === 'ready' || phase === 'error') && (
               <Button
                 title={phase === 'error' ? 'Spróbuj ponownie' : `Potwierdź i zapłać ${amount}`}
+                disabled={balanceLoading}
                 onPress={confirm}
               />
             )}
@@ -322,6 +404,7 @@ const styles = StyleSheet.create({
   },
   title: { color: palette.onPrimary, fontSize: 18, fontWeight: '600', textAlign: 'center' },
   amount: { color: palette.onPrimary, fontSize: 40, fontWeight: '800', textAlign: 'center' },
+  choices: { gap: Spacing.sm },
   details: { gap: Spacing.sm, paddingVertical: Spacing.md },
   facility: { color: palette.ink, fontSize: 19, fontWeight: '700' },
   period: { color: palette.inkMuted, fontSize: 15 },

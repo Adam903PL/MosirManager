@@ -2,6 +2,7 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -61,6 +62,7 @@ type TicketData = {
     schoolAddress: string | null;
   } | null;
   amountPln: number | null;
+  walletRefund: number | null;
   credential: {
     id: string;
     pin: string;
@@ -137,7 +139,7 @@ async function fetchTicketData(entryId: string): Promise<LoadedTicketResult> {
     supabase
       .from('calendar_entries')
       .select(
-        'id, status, period, people_count, facilities(id, name, type, access_mode, has_locker_room, schools(name, address)), payments(amount_pln), access_credentials(id, pin, qr_token, valid_from, valid_to, revoked_at)',
+        'id, status, period, people_count, facilities(id, name, type, access_mode, has_locker_room, schools(name, address)), payments(amount_pln, wallet_transactions(kind, amount_pln)), access_credentials(id, pin, qr_token, valid_from, valid_to, revoked_at)',
       )
       .eq('id', entryId)
       .maybeSingle(),
@@ -164,7 +166,8 @@ async function fetchTicketData(entryId: string): Promise<LoadedTicketResult> {
       has_locker_room: boolean;
       schools: { name: string; address: string | null } | null;
     } | null;
-    payments: { amount_pln: number }[] | null;
+    payments:
+      { amount_pln: number; wallet_transactions: { kind: string; amount_pln: number }[] }[] | null;
     access_credentials:
       | {
           id: string;
@@ -255,6 +258,9 @@ async function fetchTicketData(entryId: string): Promise<LoadedTicketResult> {
             schoolAddress: row.facilities.schools?.address ?? null,
           }
         : null,
+      walletRefund:
+        row.payments?.[0]?.wallet_transactions.find((tx) => tx.kind === 'REFUND')?.amount_pln ??
+        null,
       amountPln: row.payments?.[0]?.amount_pln ?? null,
       credential: rawCred
         ? {
@@ -468,26 +474,27 @@ export default function TicketScreen() {
 
   const handleCancel = () => {
     if (!ticket) return;
-    Alert.alert('Anulować rezerwację?', 'Kod dostępu zostanie unieważniony, a płatność zwrócona.', [
+    const cancel = async () => {
+      setCancelling(true);
+      const { error: cancelError } = await supabase.rpc('cancel_reservation', {
+        p_entry_id: ticket.id,
+      });
+      setCancelling(false);
+      if (cancelError) {
+        setError(cancelError.message);
+        return;
+      }
+      await handleRefresh();
+    };
+    const title = 'Anulować rezerwację?';
+    const message = 'Kod dostępu zostanie unieważniony, a płatność zwrócona.';
+    if (Platform.OS === 'web') {
+      if (window.confirm(`${title}\n${message}`)) void cancel();
+      return;
+    }
+    Alert.alert(title, message, [
       { text: 'Nie', style: 'cancel' },
-      {
-        text: 'Tak, anuluj',
-        style: 'destructive',
-        onPress: () => {
-          void (async () => {
-            setCancelling(true);
-            const { error: cancelError } = await supabase.rpc('cancel_reservation', {
-              p_entry_id: ticket.id,
-            });
-            setCancelling(false);
-            if (cancelError) {
-              setError(cancelError.message);
-              return;
-            }
-            await handleRefresh();
-          })();
-        },
-      },
+      { text: 'Tak, anuluj', style: 'destructive', onPress: cancel },
     ]);
   };
 
@@ -572,6 +579,10 @@ export default function TicketScreen() {
           ) : null}
         </View>
       </Card>
+
+      {ticket.walletRefund !== null && (
+        <Banner message={`Zwrot ${formatPln(ticket.walletRefund)} na saldo`} tone="success" />
+      )}
 
       {ticket.status === 'TO_RESCHEDULE' ? (
         <Card>

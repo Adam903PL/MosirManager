@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -8,6 +9,7 @@ import { roleLabel } from '@/lib/format';
 
 export default function AccountScreen() {
   const { user, profile, signOut } = useAuth();
+  const router = useRouter();
   const theme = useAppTheme();
   const [signingOut, setSigningOut] = useState(false);
 
@@ -36,6 +38,8 @@ export default function AccountScreen() {
           </View>
         ) : null}
       </Card>
+
+      <Button title="Saldo" onPress={() => router.push('/wallet')} />
 
       <Card>
         <Text style={[styles.sectionTitle, { color: theme.textMuted }]}>Informacje</Text>
