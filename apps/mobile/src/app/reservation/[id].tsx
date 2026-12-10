@@ -23,6 +23,7 @@ import {
 } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import { confirmAction } from '@/lib/confirm';
+import { sortRescheduleOptions } from '@/lib/reschedule';
 
 type EntryStatus = Database['public']['Enums']['entry_status'];
 type FacilityType = Database['public']['Enums']['facility_type'];
@@ -82,9 +83,10 @@ async function fetchRescheduleOptions(
   facilityId: string,
   durationHours: number,
   appNowDate: Date,
+  originalStart: Date,
 ): Promise<{ options: RescheduleOption[]; error: string | null }> {
   const fromIso = appNowDate.toISOString();
-  const toIso = new Date(appNowDate.getTime() + 14 * 24 * 3600 * 1000).toISOString();
+  const toIso = new Date(appNowDate.getTime() + 21 * 24 * 3600 * 1000).toISOString();
   const { data, error } = await supabase.rpc('get_availability', {
     p_facility_id: facilityId,
     p_from: fromIso,
@@ -117,9 +119,8 @@ async function fetchRescheduleOptions(
       endDate: new Date(t0 + durationHours * 3600 * 1000),
       dayLabel: formatWarsawDateHeader(slot.startDate, appNowDate),
     });
-    if (options.length >= 16) break;
   }
-  return { options, error: null };
+  return { options: sortRescheduleOptions(options, originalStart).slice(0, 16), error: null };
 }
 
 async function fetchTicketData(entryId: string): Promise<LoadedTicketResult> {
@@ -199,7 +200,12 @@ async function fetchTicketData(entryId: string): Promise<LoadedTicketResult> {
         .eq('facility_id', row.facilities.id)
         .order('position', { ascending: true }),
       row.status === 'TO_RESCHEDULE'
-        ? fetchRescheduleOptions(row.facilities.id, durationHours, appNowDate)
+        ? fetchRescheduleOptions(
+            row.facilities.id,
+            durationHours,
+            appNowDate,
+            parsedPeriod?.start ?? appNowDate,
+          )
         : Promise.resolve({ options: [], error: null }),
     ]);
 
@@ -590,7 +596,7 @@ export default function TicketScreen() {
                     <View style={styles.optionInfo}>
                       <Text style={[styles.optionDay, { color: theme.text }]}>
                         {opt.dayLabel}
-                        {idx === 0 ? ' (najbliższy wolny)' : ''}
+                        {idx === 0 ? ' (najbliżej pierwotnego terminu)' : ''}
                       </Text>
                       <Text style={[styles.optionHours, { color: theme.primary }]}>
                         {formatWarsawTime(opt.startDate)}–{formatWarsawTime(opt.endDate)}
@@ -605,7 +611,7 @@ export default function TicketScreen() {
             </View>
           ) : (
             <Text style={[styles.secondary, { color: theme.textSecondary }]}>
-              Brak wolnych terminów o tej długości w najbliższych 14 dniach.
+              Brak wolnych terminów o tej długości w najbliższych 21 dniach.
             </Text>
           )}
 
