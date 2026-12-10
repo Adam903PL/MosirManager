@@ -1,6 +1,9 @@
 # MosirManager — speech i plan demo
 
-Materiał dla osoby prezentującej i operatora demo na hackathonie „Sport po dzwonku”. Tekst do powiedzenia ma około 460 słów: przy spokojnym tempie około 120 słów na minutę zajmuje około 4 minut; czas klikania i oczekiwania na odświeżenie ekranów należy doliczyć. Nagłówków, instrukcji operatora i odpowiedzi dla jury nie czytamy w głównej prezentacji. Przed wystąpieniem robimy próbę ze stoperem.
+Materiał dla osoby prezentującej i operatora demo na hackathonie „Sport po dzwonku”. Na narrację przeznaczamy około 5 minut; czas klikania i oczekiwania na odświeżenie ekranów należy doliczyć. Nagłówków, instrukcji operatora i odpowiedzi dla jury nie czytamy w głównej prezentacji. Przed wystąpieniem robimy próbę ze stoperem.
+
+Próba scenariuszy S1, S2, S3, S6 i S7 na Supabase Cloud: **28/28 kroków przez API i web**.
+Ten wynik nie zastępuje próby na fizycznym telefonie z Expo Go ani testu prawdziwych zamków i płatności.
 
 ## Tekst do powiedzenia
 
@@ -15,6 +18,8 @@ MosirManager łączy te potrzeby w jednym procesie. Mieszkaniec wybiera obiekt i
 Mamy trzy panele: aplikację mieszkańca, panel szkoły zarządzającej swoim czasem oraz pulpit MOSiR z rezerwacjami, urządzeniami i alertami. Szkoła zachowuje pierwszeństwo. W czasie szkolnym nikt nie może zrobić rezerwacji komercyjnej, również administrator MOSiR. Pilnuje tego baza danych.
 
 ### Demo — S1: godzina na Orliku
+
+Zaczynamy od publicznej strony MosirManager pod `/`: pokazuje usługę i wejścia do paneli.
 
 Jan rezerwuje Orlik przy Husarskiej we wtorek od dziewiętnastej do dwudziestej, przechodzi płatność demonstracyjną i otrzymuje bilet z PIN-em oraz QR. Przesuwamy zegar na osiemnastą pięćdziesiąt pięć: PIN otwiera bramę w symulatorze, a MOSiR widzi zdarzenie.
 
@@ -32,7 +37,7 @@ Wpisujemy pięć błędnych PIN-ów w symulatorze. MOSiR dostaje alert, a blokad
 
 ### Demo — S7: słaba bateria
 
-Drugi Orlik ma baterię na poziomie osiemnastu procent: pokazujemy alert i zadanie serwisu. Dyspozytor może zdalnie otworzyć urządzenie będące online albo wydać czasowy kod serwisowy.
+W symulatorze wysyłamy raport baterii na poziomie osiemnastu procent: powstaje alert i zadanie serwisu. Dyspozytor rozwija „Urządzenia i dostęp” i może zdalnie otworzyć urządzenie będące online albo wydać czasowy kod serwisowy.
 
 ### Wartość
 
@@ -48,7 +53,7 @@ AI pomagało tworzyć szkielet projektu, migracje, funkcje bazy, testy i ekrany.
 
 ### Następny krok
 
-Pokazujemy płatności i urządzenia symulowane. Dalej chcemy wdrożyć logowanie Google i Apple, prawdziwego operatora płatności oraz zamki z lokalną obsługą kodów offline. Przejście z pięciu do czterdziestu obiektów wymaga także sprawdzenia obciążenia, limitów dostawcy zamków i organizacji dyspozytorni. Chcemy otwierać istniejącą infrastrukturę mieszkańcom, zachowując kontrolę szkoły.
+Pokazujemy płatności i urządzenia symulowane. Pierwszy kierunek rozwoju, P1, to awaria obiektu: zwrot i propozycja wolnego obiektu w okolicy. P2 to portfel z saldem i asystent MCP, który pomaga znaleźć termin i rezerwować w granicach uprawnień użytkownika. Kolejne kroki to rezerwacje cykliczne dla klubów, osobne tory basenu, OAuth Google i Apple, prawdziwy operator płatności oraz zamki z lokalną obsługą kodów offline. Przejście z pięciu do czterdziestu obiektów wymaga sprawdzenia obciążenia, limitów dostawcy zamków i organizacji dyspozytorni.
 
 ## Plan demo dla operatora
 
@@ -57,23 +62,24 @@ Pokazujemy płatności i urządzenia symulowane. Dalej chcemy wdrożyć logowani
 - Uruchom aplikację na telefonie i web dostępny z telefonu. Przygotuj sesje Jana, Oli, dyrektora A i MOSiR; użyj osobnych profili przeglądarki, żeby nie nadpisywać logowania.
 - Przygotuj karty panelu szkoły, pulpitu MOSiR i symulatora. Zegar ustawiaj w strefie Europe/Warsaw; przed próbą zresetuj przesunięcie.
 - Na świeżych danych wybierz przyszły wtorek z wolnym terminem Husarska 19–20. Sprawdź opłaconą rezerwację Jana w sobotę za tydzień, kolidującą z zakresem 9–14, co najmniej 72 godziny po czasie demo.
-- Potwierdź gotowość formularza blokady szkoły oraz zaproszeń administratorów na wersji używanej na scenie. Sprawdź aktualny stan zadań WA4 i WA5 i przećwicz te ekrany przed obiecaniem ich pokazu.
-- Sprawdź, że Husarska nie ma aktywnej blokady po błędnych PIN-ach, a urządzenie Orlika nr 2 jest online. Przygotuj istniejący alert baterii 18%; jeżeli trzeba pokazać jego powstanie, w próbie sprawdź zgłoszenie stanu powyżej progu, a potem 18%.
-- Zapewnij łączność telefonu z backendem i płatnością demonstracyjną. Nie resetuj danych w trakcie wystąpienia. W razie problemu pokaż przygotowane zrzuty, nazywając je zapisem wcześniejszej próby.
+- Przećwicz formularz „Nowa blokada szkoły” i zaproszenie nowego dyrektora na wersji używanej na scenie.
+- Sprawdź, że Husarska nie ma aktywnego lockoutu, a urządzenie Orlika nr 2 jest online. Zamknij poprzednie zadanie baterii, jeśli istnieje; w S7 wyślij raport 18%, aby utworzyć alert i nowe zadanie.
+- Zapewnij łączność telefonu z backendem i płatnością demonstracyjną. Nie resetuj danych w trakcie wystąpienia. Plan B: `pnpm --filter @mosir/mobile web`, te same konta w Expo Web i działający Next z bramką. W razie braku sieci pokaż przygotowane zrzuty, nazywając je zapisem wcześniejszej próby.
 
 ### Kolejność i punkty kontrolne
 
 Narrację S1–S7 czytamy z głównego tekstu powyżej — po 1–2 zdania przy każdym scenariuszu.
 
-| Krok | Czynności operatora | Co ma zobaczyć jury |
-|---|---|---|
-| **1. S1 — rezerwacja i wejście** | Jan: Husarska, przyszły wtorek 19–20, 1 godzina, liczba osób w limicie. Utwórz rezerwację, pokaż timer, otwórz bramkę i wybierz „Zapłać”. Wróć do aplikacji i biletu. MOSiR: skocz do tego wtorku 18:55. W symulatorze wybierz bramę Husarskiej i podaj PIN z biletu. | Bilet z PIN/QR po płatności, zielony wynik otwarcia i zdarzenie `OPEN_OK` w pulpicie. Kod obejmuje bramę i zaplecze obiektu. |
-| **2. S2 — brak płatności** | Ola: wybierz inny przyszły wolny slot, utwórz rezerwację i zamknij płatność bez płacenia. MOSiR: „+15 min”. Odśwież rezerwacje i dostępność. | Status „wygasła”, ponownie wolny slot i brak biletu z aktywnym kodem. Nie czekamy kwadransa na scenie. |
-| **3. S3 — pierwszeństwo szkoły** | Zresetuj zegar po S2, żeby zwykła blokada zachowała wymagane 72 h wyprzedzenia. Dyrektor A: Husarska, sobota za tydzień 9–14, powód „dzień otwarty”, podgląd kolizji, zatwierdzenie. Jan: powiadomienie → wybierz przeniesienie na wolny termin albo zwrot. | Kolizja przed zapisem, zablokowany czas szkoły, unieważnienie starego kodu i rozwiązanie konfliktu przez mieszkańca. W jednym przebiegu wykonaj jedną z dwóch decyzji. |
-| **4. S6 — pięć złych PIN-ów** | Husarska: wpisz pięć razy kod, który podczas przygotowania potwierdzono jako nieważny; wszystkie próby w ciągu 10 minut czasu demo. Otwórz alerty MOSiR. | Alert `ALERT_BRUTE_FORCE`, historia prób i blokada wejścia na obiekcie. Wykonujemy po S1, by nie blokować wcześniejszego wejścia Jana. |
-| **5. S7 — bateria i reakcja** | Przełącz na Orlik nr 2. Pokaż stan baterii 18%, alert i zadanie serwisu. Dla urządzenia online wykonaj zdalne otwarcie albo wydaj kod serwisowy; pokaż potwierdzenie alertu i obsługę zadania. | Alert `ALERT_BATTERY`, zadanie oraz zapis reakcji dyspozytora. Nie próbujemy zdalnego otwarcia urządzenia offline. |
-| **6. Bonus — role** | Jeśli ekran zaproszeń jest gotowy i jest czas: MOSiR zaprasza nowy, nieużywany adres jako dyrektora wybranej szkoły. Skopiuj link, otwórz incognito, ustaw hasło i pokaż dostępny zakres. | Nowy dyrektor widzi swoją szkołę; nie dostaje uprawnień MOSiR ani dostępu do pozostałych szkół. |
-| **7. S4 — tylko plan rozwoju** | Nie wykonuj rezerwacji cyklicznej: `create_series` nie jest zaimplementowane. Ewentualnie powiedz o planie dla klubów. | Jasna granica MVP; nie przedstawiamy planowanej funkcji jako działającej. |
+| Krok                             | Czynności operatora                                                                                                                                                                                                                                                                                                                 | Co ma zobaczyć jury                                                                                                                                                    |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **0. Landing**                   | Otwórz publiczne `/` na Railway bez logowania. Pokaż usługę i wejścia do paneli.                                                                                                                                                                                                                                                    | Punkt startu mieszkańca, szkoły i operatora we wspólnym wyglądzie.                                                                                                     |
+| **1. S1 — rezerwacja i wejście** | Jan: Husarska, przyszły wtorek 19–20, 1 godzina, liczba osób w limicie. W „Wybierz termin” wybierz dzień i godzinę. Utwórz rezerwację, pokaż timer, otwórz bramkę i wybierz „Zapłać”. Wróć do aplikacji i biletu. MOSiR: skocz do tego wtorku 18:55. W symulatorze wybierz bramę Husarskiej i podaj PIN z biletu w „Czytnik / PIN”. | Bilet z PIN/QR po płatności, zielony wynik otwarcia i „Otwarcie kodem” (`OPEN_OK`) w pulpicie. Kod obejmuje bramę i zaplecze obiektu.                                  |
+| **2. S2 — brak płatności**       | Ola: wybierz inny przyszły wolny slot, utwórz rezerwację i zamknij płatność bez płacenia. MOSiR: „+15 min”. Odśwież rezerwacje i dostępność.                                                                                                                                                                                        | Status „wygasła”, ponownie wolny slot i brak biletu z aktywnym kodem. Nie czekamy kwadransa na scenie.                                                                 |
+| **3. S3 — pierwszeństwo szkoły** | Zresetuj zegar po S2, żeby zwykła blokada zachowała wymagane 72 h wyprzedzenia. Dyrektor A: Husarska, sobota za tydzień 9–14, powód „dzień otwarty”, podgląd kolizji, zatwierdzenie. Jan: powiadomienie → wybierz przeniesienie na wolny termin albo zwrot.                                                                         | Kolizja przed zapisem, zablokowany czas szkoły, unieważnienie starego kodu i rozwiązanie konfliktu przez mieszkańca. W jednym przebiegu wykonaj jedną z dwóch decyzji. |
+| **4. S6 — pięć złych PIN-ów**    | Husarska: wpisz pięć razy kod, który podczas przygotowania potwierdzono jako nieważny; wszystkie próby w ciągu 10 minut czasu demo. Otwórz alerty MOSiR.                                                                                                                                                                            | Alert `ALERT_BRUTE_FORCE`, historia prób i blokada wejścia na obiekcie. Wykonujemy po S1, by nie blokować wcześniejszego wejścia Jana.                                 |
+| **5. S7 — bateria i reakcja**    | Przełącz na Orlik nr 2 i wyślij raport baterii 18% w symulatorze. W pulpicie rozwiń „Urządzenia i dostęp”. Pokaż alert i zadanie; kliknij „Potwierdź”. Dla urządzenia online wykonaj zdalne otwarcie albo wydaj kod serwisowy; pokaż obsługę zadania.                                                                               | Alert `ALERT_BATTERY`, zadanie oraz zapis reakcji dyspozytora. Nie zakładamy otwartego alertu z seeda.                                                                 |
+| **6. Bonus — role**              | Jeśli jest czas: MOSiR zaprasza nowy, nieużywany adres jako dyrektora wybranej szkoły. Skopiuj link, otwórz incognito, ustaw hasło i pokaż dostępny zakres.                                                                                                                                                                         | Nowy dyrektor widzi swoją szkołę; nie dostaje uprawnień MOSiR ani dostępu do pozostałych szkół.                                                                        |
+| **7. S4 — tylko plan rozwoju**   | Nie wykonuj rezerwacji cyklicznej: `create_series` nie jest zaimplementowane. Ewentualnie powiedz o planie dla klubów.                                                                                                                                                                                                              | Jasna granica MVP; nie przedstawiamy planowanej funkcji jako działającej.                                                                                              |
 
 **Narracja bonusu — role:** „MOSiR zaprasza dyrektora linkiem. Po przyjęciu zaproszenia dyrektor widzi wyłącznie przypisaną szkołę”.
 

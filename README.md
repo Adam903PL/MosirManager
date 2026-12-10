@@ -8,15 +8,18 @@ Projekt na hackathon „Sport po dzwonku” (MOSiR Lublin × Techni Schools, 10�
 
 ## Panele i adresy
 
-| Panel | Dla kogo i do czego | Uruchomienie / adres |
-|---|---|---|
-| Użytkownik | Mieszkaniec rezerwuje cały obiekt, płaci i otrzymuje bilet z PIN/QR. | `pnpm dev:mobile`, potem zeskanuj QR terminala w Expo Go. |
-| Szkoła | Dyrektor widzi kalendarz swoich obiektów i dodaje blokady z podglądem kolizji. | [Panel szkoły](https://web-production-bde6afe4.up.railway.app/school) |
-| MOSiR | Dyspozytor obserwuje urządzenia, alerty i zdarzenia; otwiera zamki i wydaje kody serwisowe. | [Panel MOSiR](https://web-production-bde6afe4.up.railway.app/admin) |
+| Panel      | Dla kogo i do czego                                                                         | Uruchomienie / adres                                                  |
+| ---------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Użytkownik | Mieszkaniec rezerwuje cały obiekt, płaci i otrzymuje bilet z PIN/QR.                        | `pnpm dev:mobile`, potem zeskanuj QR terminala w Expo Go.             |
+| Szkoła     | Dyrektor widzi kalendarz swoich obiektów i dodaje blokady z podglądem kolizji.              | [Panel szkoły](https://web-production-bde6afe4.up.railway.app/school) |
+| MOSiR      | Dyspozytor obserwuje urządzenia, alerty i zdarzenia; otwiera zamki i wydaje kody serwisowe. | [Panel MOSiR](https://web-production-bde6afe4.up.railway.app/admin)   |
 
 Web: [logowanie](https://web-production-bde6afe4.up.railway.app/login) oraz
 [symulator urządzeń](https://web-production-bde6afe4.up.railway.app/simulator).
-Po zalogowaniu dyrektor trafia do `/school`, MOSiR do `/admin`, a mieszkaniec do informacji o aplikacji mobilnej.
+Publiczny [landing `/`](https://web-production-bde6afe4.up.railway.app/) przedstawia usługę i prowadzi do paneli.
+Web i mobile mają wspólny jasny motyw oraz modele izometryczne według [makiety UI](docs/design/makieta-ui.html);
+tokeny kolorów i dane modeli są współdzielone w `@mosir/shared`.
+Po zalogowaniu dyrektor trafia do `/school`, MOSiR do `/admin`, a mieszkaniec do `/rezerwacje` z informacją o aplikacji mobilnej.
 Bramkę `/pay/[id]` otwiera przycisk płatności w mobile; nie wymaga ona sesji web.
 
 ## Architektura
@@ -48,8 +51,22 @@ pnpm dev:web                             # http://localhost:3000
 pnpm dev:mobile                          # zeskanuj QR w Expo Go
 ```
 
-Aplikacje łączą się z projektem **Supabase Cloud** (telefon musi dosięgnąć backendu).
-Lokalny Supabase służy do pisania migracji i testów:
+Aplikacje demo łączą się z **Supabase Cloud**. Można uruchomić cały system także bez dostępu do naszego Cloud:
+
+1. Uruchom Docker, potem `supabase start` (lub `pnpm db:start`) i `supabase status`.
+   Z wyniku statusu odczytaj lokalny API URL, klucz `anon` i klucz `service_role`.
+2. W `apps/web/.env.local`, zgodnie z sekcją web w `.env.example`, ustaw
+   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` i `SUPABASE_SERVICE_ROLE_KEY`.
+   Klucz service role trafia wyłącznie do web, nigdy do mobile.
+3. W `apps/mobile/.env.local`, zgodnie z sekcją mobile w `.env.example`, ustaw
+   `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` i `EXPO_PUBLIC_WEB_URL`.
+   Dla telefonu w tej samej sieci Wi-Fi użyj adresu LAN komputera zamiast `127.0.0.1`:
+   np. `http://192.168.1.10:55321` dla Supabase i `http://192.168.1.10:3000` dla web.
+   Dopuść połączenia do tych portów w zaporze. Na komputerze można użyć lokalnego API URL ze statusu.
+4. Wykonaj `pnpm db:reset`, następnie uruchom `pnpm dev:web` i `pnpm dev:mobile`.
+   Zaloguj się kontami demo z tabeli poniżej. Po zmianie zmiennych zrestartuj aplikacje.
+
+Migracje i testy lokalne:
 
 ```bash
 pnpm db:start      # lokalny Supabase (porty 553xx, Studio: http://127.0.0.1:55323)
@@ -60,6 +77,13 @@ supabase db push --linked -p "$MOSIR_CLOUD_DB_PASSWORD"   # migracje do Cloud
 ```
 
 Kontrola jakości: `pnpm lint`, `pnpm typecheck`.
+Migracje do wspólnego Cloud wypycha tylko osoba odpowiedzialna za DB.
+
+### Plan B na scenę
+
+Jeśli telefon lub Expo Go zawiedzie, uruchom `pnpm --filter @mosir/mobile web` i otwórz
+adres Expo Web z terminala w przeglądarce. To ten sam panel mieszkańca; zostaw działający
+web Next z bramką płatności i symulatorem. Przećwicz powrót z bramki do karty Expo Web przed wystąpieniem.
 
 ### Deploy (Railway)
 
@@ -72,13 +96,13 @@ Nowa wersja: `railway up --service web --ci` z katalogu głównego repo.
 
 Hasło dla wszystkich kont: `demo1234`.
 
-| E-mail | Rola |
-|---|---|
-| `mosir@demo.pl` | super admin (MOSiR) |
-| `dyrektor.a@demo.pl` | admin szkoły A (Orlik ul. Husarska, Sala SP A) |
-| `dyrektor.b@demo.pl` | admin szkoły B (Orlik nr 2, Sala SP B) |
-| `jan@demo.pl`, `ola@demo.pl` | mieszkańcy |
-| `klub.siatka@demo.pl` | klub sportowy |
+| E-mail                       | Rola                                           |
+| ---------------------------- | ---------------------------------------------- |
+| `mosir@demo.pl`              | super admin (MOSiR)                            |
+| `dyrektor.a@demo.pl`         | admin szkoły A (Orlik ul. Husarska, Sala SP A) |
+| `dyrektor.b@demo.pl`         | admin szkoły B (Orlik nr 2, Sala SP B)         |
+| `jan@demo.pl`, `ola@demo.pl` | mieszkańcy                                     |
+| `klub.siatka@demo.pl`        | klub sportowy                                  |
 
 Seed (daty względem dnia uruchomienia): 5 obiektów z urządzeniami i ścieżkami wejścia, czas szkoły pn–pt 7:30–16:00
 na 4 tygodnie, rezerwacje PAID / PENDING / EXPIRED z kodami oraz otwarty alert baterii (Orlik nr 2, 18%).
@@ -101,20 +125,20 @@ unieważnionych kodów ani blokad. Daty w seedzie zależą od dnia jego uruchomi
 1. **Jan (`jan@demo.pl`, `demo1234`), mobile → logowanie:** kliknij **„Zaloguj się”**
    albo szybkie konto **„Jan (mieszkaniec)”**. W zakładce **„Obiekty”** wybierz **„Orlik ul. Husarska”**.
    Zobaczysz cenę 80 zł/h, pojemność i ścieżkę wejścia.
-2. **Jan, ekran obiektu:** w **„Wolne terminy (najbliższe 7 dni)”** wybierz wtorek **19:00**,
-   **„1h”** i liczbę osób przyciskami **„−” / „+”**, następnie **„Rezerwuj (80,00 zł)”**
-   (format kwoty zależy od urządzenia). Zobaczysz podsumowanie i odliczanie 15 minut.
+2. **Jan, ekran obiektu:** w **„Wybierz termin”** wybierz dzień (przyszły wtorek), potem **19:00**,
+   **„1h”** i liczbę osób przyciskami **„−” / „+”**, następnie **„Rezerwuj (80 zł)”**.
+   Zobaczysz podsumowanie i odliczanie 15 minut.
    Jeśli termin jest już zajęty, wybierz inny wolny slot i dostosuj datę zegara w kroku 4.
-3. **Jan, podsumowanie → bramka `/pay/[id]`:** kliknij **„Zapłać 80,00 zł”** w mobile,
+3. **Jan, podsumowanie → bramka `/pay/[id]`:** kliknij **„Zapłać 80 zł”** w mobile,
    a w otwartej przeglądarce **„Zapłać”**. Zobaczysz **„Opłacone – wróć do aplikacji po kod”**.
    Zamknij przeglądarkę; aplikacja pobierze status i otworzy bilet. W razie potrzeby użyj
    **„Odśwież status płatności”**. Bilet zawiera PIN, QR i **„Udostępnij kod”**.
 4. **MOSiR (`mosir@demo.pl`, `demo1234`), web `/simulator`:** w zegarze wpisz datę tej rezerwacji,
    godzinę **18:55**, kliknij **„Skocz”**. Wybierz **„Orlik ul. Husarska” → „Kłódka bramy”**
-   i wpisz sześciocyfrowy PIN na **„Klawiatura PIN”**; szósta cyfra automatycznie wysyła próbę.
+   i wpisz sześciocyfrowy PIN na **„Czytnik / PIN”**; szósta cyfra automatycznie wysyła próbę.
    Zobaczysz zielone **„OTWARTE”**. Ten sam PIN zadziała na **„Kłódka zaplecza”**.
    Bilet pokazuje również QR; do tego przejścia demonstracyjnego wystarczy PIN.
-5. **MOSiR, web `/admin`:** w logu zdarzeń zobaczysz `OPEN_OK` po odświeżeniu pulpitu
+5. **MOSiR, web `/admin`:** w logu zdarzeń zobaczysz **„Otwarcie kodem”** (`OPEN_OK`) po odświeżeniu pulpitu
    (polling co 3 sekundy). Kod działa od 10 minut przed startem do końca rezerwacji,
    wyłącznie na ścieżce tego obiektu.
 
@@ -129,7 +153,7 @@ unieważnionych kodów ani blokad. Daty w seedzie zależą od dnia jego uruchomi
    Nie używaj mobilnego **„Anuluj rezerwację”**: ten przycisk od razu anuluje wpis, zamiast pokazać wygaśnięcie.
 3. **MOSiR (`mosir@demo.pl`, `demo1234`), web `/simulator` lub `/admin`:** kliknij
    **„+15 min”**. **Ola, mobile:** kliknij **„Odśwież status płatności”** albo odśwież
-   **„Moje rezerwacje”** gestem przeciągnięcia w dół. Zobaczysz **„Wygasła”** i informację,
+   zakładkę **„Bilety”** (ekran **„Moje rezerwacje”**) gestem przeciągnięcia w dół. Zobaczysz **„Wygasła”** i informację,
    że nie wydano kodu dostępu.
 4. **Ola, mobile → „Obiekty” → „Orlik nr 2”:** odśwież dostępność gestem w dół.
    Ten sam termin znów będzie wolny. Użyj świeżej rezerwacji, jeśli seedowa oczekująca płatność już wygasła.
@@ -137,13 +161,13 @@ unieważnionych kodów ani blokad. Daty w seedzie zależą od dnia jego uruchomi
 ### S3 – szkoła dodaje blokadę, mieszkaniec przenosi rezerwację lub bierze zwrot
 
 1. **MOSiR (`mosir@demo.pl`, `demo1234`), web `/admin` lub `/simulator`:** kliknij **„Reset”**.
-   **Jan (`jan@demo.pl`, `demo1234`), mobile → „Moje rezerwacje”:** znajdź seedową,
+   **Jan (`jan@demo.pl`, `demo1234`), mobile → „Bilety” → „Moje rezerwacje”:** znajdź seedową,
    opłaconą rezerwację Husarskiej **w sobotę za tydzień, 10:00–12:00**; zapamiętaj datę.
    Potrzebna jest przyszła opłacona rezerwacja, której nie zmieniono podczas wcześniejszej próby.
 2. **Dyrektor A (`dyrektor.a@demo.pl`, `demo1234`), osobna sesja web `/login` → `/school`:**
    wybierz **„Orlik ul. Husarska”** w polu **„Obiekt”** i kliknij **„Pokaż”**.
    Używaj **„Następny tydzień →”**, aż zobaczysz sobotnią rezerwację.
-3. **Dyrektor A, `/school`:** rozwiń **„Dodaj blokadę szkoły”**. Ustaw **„Początek”**
+3. **Dyrektor A, `/school`:** w sekcji **„Nowa blokada szkoły”** (rozwiń, jeśli zwinięta) ustaw **„Początek”**
    na tę sobotę **09:00**, **„Koniec”** na **14:00**, **„Powód”** na „Dzień otwarty”.
    Zostaw **„Blokada awaryjna”** niezaznaczoną, jeśli do początku pozostały co najmniej 72 godziny.
    Kliknij **„Pokaż kolizje”**: lista ma zawierać opłaconą rezerwację 10:00–12:00;
@@ -152,7 +176,7 @@ unieważnionych kodów ani blokad. Daty w seedzie zależą od dnia jego uruchomi
    i szary **„Czas szkoły”** w kalendarzu. Gdy do blokady pozostało mniej niż 72 godziny,
    zwykła blokada zostanie odrzucona; do demonstracji awarii zaznacz **„Blokada awaryjna”**
    i ponownie wykonaj podgląd oraz zatwierdzenie.
-5. **Jan, mobile → „Moje rezerwacje”:** odśwież gestem w dół. Zobaczysz powiadomienie
+5. **Jan, mobile → „Bilety” → „Moje rezerwacje”:** odśwież gestem w dół. Zobaczysz powiadomienie
    **„Wybierz nowy termin lub zwrot →”** i status **„Wymaga przeniesienia”**.
    Otwórz powiadomienie lub rezerwację: poprzedni kod jest unieważniony.
 6. **Jan, ekran biletu:** wybierz jedną z **„Proponowane terminy”**, kliknij
@@ -164,11 +188,11 @@ unieważnionych kodów ani blokad. Daty w seedzie zależą od dnia jego uruchomi
 ### S6 – pięć błędnych kodów i alert dyspozytora
 
 1. **MOSiR (`mosir@demo.pl`, `demo1234`), web `/simulator`:** wybierz **„Orlik ul. Husarska” →
-   „Kłódka bramy”**. Na **„Klawiatura PIN”** wpisz celowo nieprawidłowy sześciocyfrowy kod,
+   „Kłódka bramy”**. Na **„Czytnik / PIN”** wpisz celowo nieprawidłowy sześciocyfrowy kod,
    odmienny od PIN-u na bilecie, pięć razy. Każda próba wysyła się po szóstej cyfrze,
    a klawiatura czyści się po odpowiedzi. Zobaczysz czerwone **„ODMOWA”**.
 2. **MOSiR, web `/admin`:** po maksymalnie kilku sekundach zobaczysz **„Alert: seria błędnych kodów”**
-   (`ALERT_BRUTE_FORCE`) oraz zdarzenia w logu. Kliknij **„Przyjmij (ACK)”**: alert stanie się przyjęty.
+   (`ALERT_BRUTE_FORCE`) oraz zdarzenia w logu. Kliknij **„Potwierdź”**: alert otrzyma status ACK.
    Kliknięcie **„Rozwiąż”** zamyka alert, ale nie skraca blokady prób na obiekcie.
 3. **MOSiR, `/simulator` lub `/admin`:** po pokazaniu alertu kliknij **„+15 min”**,
    aby minęło dziesięciominutowe okno lockoutu przed kolejnymi próbami wejścia.
@@ -177,11 +201,13 @@ unieważnionych kodów ani blokad. Daty w seedzie zależą od dnia jego uruchomi
 
 1. **MOSiR (`mosir@demo.pl`, `demo1234`), web `/simulator`:** wybierz **„Orlik nr 2” →
    „Kłódka bramy”**. W **„Stan urządzenia”** ustaw suwak **„Bateria”** na **18%**,
-   pozostaw zaznaczone **„Online”** i kliknij **„Wyślij status”**. Zobaczysz potwierdzenie wysłania;
-   seed ma już otwarty alert niskiej baterii, więc ponowny raport nie musi tworzyć drugiego alertu.
-2. **MOSiR, web `/admin`:** na kafelku Orlika nr 2 zobaczysz **18%**, w sekcji **„Alerty”**
-   alert baterii, a w **„Zadania serwisu”** zadanie wymiany baterii. Kliknij **„Przyjmij (ACK)”**.
-3. **MOSiR, `/admin`:** przy kłódce kliknij **„Otwórz zdalnie”**. Dla urządzenia online
+   pozostaw zaznaczone **„Online”** i kliknij **„Wyślij status”**. Raport tworzy alert niskiej baterii
+   i zadanie serwisu. Jeśli po wcześniejszej próbie lub seedzie alert już istnieje, drugi nie powstanie;
+   przed pokazaniem powstania nowego alertu zamknij poprzednie zadanie serwisu.
+2. **MOSiR, web `/admin`:** na kafelku Orlika nr 2 rozwiń **„Urządzenia i dostęp”**, aby zobaczyć
+   **18%** przy kłódce. W sekcji **„Alerty”** znajdziesz **„Alert: niska bateria”**, a w **„Zadania serwisu”**
+   zadanie wymiany baterii. Przy alercie kliknij **„Potwierdź”**.
+3. **MOSiR, `/admin`, rozwinięte „Urządzenia i dostęp”:** przy kłódce kliknij **„Otwórz zdalnie”**. Dla urządzenia online
    zobaczysz potwierdzenie i zdarzenie `REMOTE_OPEN`. Alternatywnie kliknij
    **„Wydaj kod serwisowy (30 min)”**: zobaczysz PIN, token QR i termin ważności.
    W `/simulator` użyj kodu na tej samej kłódce; token wklej w **„Token QR (wklej z biletu)”**

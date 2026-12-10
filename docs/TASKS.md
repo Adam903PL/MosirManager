@@ -5,70 +5,77 @@
 
 ## Strumienie i właściciele
 
-| Strumień | Kto | Katalog |
-|---|---|---|
-| DB (RPC, RLS, testy, push do Cloud) | Claude #1 | `supabase/`, `packages/shared` |
-| Web A: logowanie, płatność, panel szkoły, zaproszenia | Codex | `apps/web` (`/login`, `/pay`, `/school`, `/admin/admins`) |
-| Web B: symulator, pulpit dyspozytora | Claude #2 (start po Web A-1) | `apps/web` (`/simulator`, `/admin`) |
-| Mobile | Antigravity | `apps/mobile` |
+| Strumień                                              | Kto                          | Katalog                                                   |
+| ----------------------------------------------------- | ---------------------------- | --------------------------------------------------------- |
+| DB (RPC, RLS, testy, push do Cloud)                   | Claude #1                    | `supabase/`, `packages/shared`                            |
+| Web A: logowanie, płatność, panel szkoły, zaproszenia | Codex                        | `apps/web` (`/login`, `/pay`, `/school`, `/admin/admins`) |
+| Web B: symulator, pulpit dyspozytora                  | Claude #2 (start po Web A-1) | `apps/web` (`/simulator`, `/admin`)                       |
+| Mobile                                                | Antigravity                  | `apps/mobile`                                             |
 
 ## DB
-| # | Zadanie | Scen. | Kto | Stan |
-|---|---|---|---|---|
-| D1 | Schemat, RLS, seed | – | Claude #1 | ✅ |
-| D2 | Rezerwacja, płatność, wygasanie, zamki, zegar demo + testy | S1 S2 S6 | Claude #1 | ✅ |
-| D3 | Urządzenia, alerty, zdalne otwarcie, kod serwisowy + testy | S7 | Claude #1 | ✅ |
-| D4 | `preview_school_block`, `add_school_block` (72 h / awaryjna), `resolve_conflict`, powiadomienia, `add_operator_block` + testy | S3 | Claude #1 | ✅ |
-| D5 | Zaproszenia adminów: przyjęcie zaproszenia → rola + szkoła; blokada / przepięcie admina | rola | Claude #1 | ✅ |
-| D6 | (stretch) światło ON/OFF wokół rezerwacji | S8 | | |
-| D7 | (stretch) serie klubu `create_series` | S4 | | |
+
+| #   | Zadanie                                                                                                                       | Scen.    | Kto       | Stan |
+| --- | ----------------------------------------------------------------------------------------------------------------------------- | -------- | --------- | ---- |
+| D1  | Schemat, RLS, seed                                                                                                            | –        | Claude #1 | ✅   |
+| D2  | Rezerwacja, płatność, wygasanie, zamki, zegar demo + testy                                                                    | S1 S2 S6 | Claude #1 | ✅   |
+| D3  | Urządzenia, alerty, zdalne otwarcie, kod serwisowy + testy                                                                    | S7       | Claude #1 | ✅   |
+| D4  | `preview_school_block`, `add_school_block` (72 h / awaryjna), `resolve_conflict`, powiadomienia, `add_operator_block` + testy | S3       | Claude #1 | ✅   |
+| D5  | Zaproszenia adminów: przyjęcie zaproszenia → rola + szkoła; blokada / przepięcie admina                                       | rola     | Claude #1 | ✅   |
+| D6  | (stretch) światło ON/OFF wokół rezerwacji                                                                                     | S8       |           |      |
+| D7  | (stretch) serie klubu `create_series`                                                                                         | S4       |           |      |
 
 ## Web A (Codex)
-| # | Zadanie | Scen. | Stan |
-|---|---|---|---|
-| WA1 | shadcn/ui, layout, `/login`, proxy sesji, wpuszczanie do `/admin` i `/school` wg roli | – | ✅ |
-| WA2 | `/pay/[id]` mock bramki + route handler → `confirm_payment` (service role) | S1 S2 | ✅ |
-| WA3 | `/school`: kalendarz tygodnia obiektu (szkoła szara, rezerwacje kolor, wolne) | 01 | ✅ |
-| WA4 | `/school`: „Dodaj blokadę” → podgląd kolizji → zatwierdź (po D4) | S3 | ✅ |
-| WA5 | `/admin/admins`: zaproszenie (link do skopiowania), lista, blokada (po D5) | rola | ✅ Web B (Codex) |
-| WA6 | (P1) `/admin/reservations`: lista, anuluj/zwrot | – | ✅ Web B (Codex) |
+
+| #   | Zadanie                                                                               | Scen. | Stan             |
+| --- | ------------------------------------------------------------------------------------- | ----- | ---------------- |
+| WA1 | shadcn/ui, layout, `/login`, proxy sesji, wpuszczanie do `/admin` i `/school` wg roli | –     | ✅               |
+| WA2 | `/pay/[id]` mock bramki + route handler → `confirm_payment` (service role)            | S1 S2 | ✅               |
+| WA3 | `/school`: kalendarz tygodnia obiektu (szkoła szara, rezerwacje kolor, wolne)         | 01    | ✅               |
+| WA4 | `/school`: „Dodaj blokadę” → podgląd kolizji → zatwierdź (po D4)                      | S3    | ✅               |
+| WA5 | `/admin/admins`: zaproszenie (link do skopiowania), lista, blokada (po D5)            | rola  | ✅ Web B (Codex) |
+| WA6 | (P1) `/admin/reservations`: lista, anuluj/zwrot                                       | –     | ✅ Web B (Codex) |
 
 ## Web B (Claude #2)
-| # | Zadanie | Scen. | Stan |
-|---|---|---|---|
-| WB1 | `/simulator`: obiekt → urządzenie, klawiatura PIN, pole tokenu QR, wynik zielony/czerwony (`validate_access` przez route handler z sekretem) | S1 S6 |✅ |
-| WB2 | `/simulator`: suwak baterii, przełącznik online (`report_device_status`), zegar demo (+15 min, skok do daty, reset) | S2 S7 |✅ |
-| WB3 | `/admin`: 5 kafelków obiektów (trwająca rezerwacja, urządzenia, bateria), lista alertów, log zdarzeń, polling 3 s | S6 S7 |✅ |
-| WB4 | `/admin`: akcje – zdalne otwarcie, kod serwisowy, ACK alertu, zamknięcie zadania serwisu | S7 |✅ |
+
+| #   | Zadanie                                                                                                                                      | Scen. | Stan |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ---- |
+| WB1 | `/simulator`: obiekt → urządzenie, klawiatura PIN, pole tokenu QR, wynik zielony/czerwony (`validate_access` przez route handler z sekretem) | S1 S6 | ✅   |
+| WB2 | `/simulator`: suwak baterii, przełącznik online (`report_device_status`), zegar demo (+15 min, skok do daty, reset)                          | S2 S7 | ✅   |
+| WB3 | `/admin`: 5 kafelków obiektów (trwająca rezerwacja, urządzenia, bateria), lista alertów, log zdarzeń, polling 3 s                            | S6 S7 | ✅   |
+| WB4 | `/admin`: akcje – zdalne otwarcie, kod serwisowy, ACK alertu, zamknięcie zadania serwisu                                                     | S7    | ✅   |
 
 ## Mobile (Antigravity)
-| # | Zadanie | Scen. | Stan |
-|---|---|---|---|
-| M1 | Usunięcie przykładów szablonu, logowanie, lista obiektów | S1 | ✅ |
-| M2 | Obiekt: opis, cena, ścieżka wejścia, tydzień wolnych slotów (`get_availability`) | S1 | ✅ |
-| M3 | Rezerwacja (godziny, osoby) → podsumowanie z timerem 15:00 z serwera → „Zapłać” (`/pay/[id]` w WebBrowser) → odświeżenie statusu | S1 S2 | ✅ |
-| M4 | Bilet: PIN + QR, ważność („aktywny za 2 h” / „aktywny” / „wygasł”), ścieżka wejścia, „Udostępnij” | S1 | ✅ |
-| M5 | Moje rezerwacje + powiadomienia o kolizji → „przenieś” / „zwrot” (po D4) | S3 | ✅ |
+
+| #   | Zadanie                                                                                                                          | Scen. | Stan |
+| --- | -------------------------------------------------------------------------------------------------------------------------------- | ----- | ---- |
+| M1  | Usunięcie przykładów szablonu, logowanie, lista obiektów                                                                         | S1    | ✅   |
+| M2  | Obiekt: opis, cena, ścieżka wejścia, tydzień wolnych slotów (`get_availability`)                                                 | S1    | ✅   |
+| M3  | Rezerwacja (godziny, osoby) → podsumowanie z timerem 15:00 z serwera → „Zapłać” (`/pay/[id]` w WebBrowser) → odświeżenie statusu | S1 S2 | ✅   |
+| M4  | Bilet: PIN + QR, ważność („aktywny za 2 h” / „aktywny” / „wygasł”), ścieżka wejścia, „Udostępnij”                                | S1    | ✅   |
+| M5  | Moje rezerwacje + powiadomienia o kolizji → „przenieś” / „zwrot” (po D4)                                                         | S3    | ✅   |
 
 ## Dokumentacja i demo
-| # | Zadanie | Kto | Stan |
-|---|---|---|---|
-| X1 | `docs/DECISIONS.md` (podział czasu, kody, awarie, z czego zrezygnowaliśmy) | | Claude #1 ✅ |
-| X2 | Web dostępny z telefonu: Railway https://web-production-bde6afe4.up.railway.app | Claude #1 | ✅ |
-| X3 | README: panele, scenariusze demo krok po kroku, testy i dokumenty | Codex | ✅ |
-| X4 | Świeży seed w Cloud przed demo + próba generalna S1→S7 | | |
-| X5 | Speech (problem, rozwiązanie, demo, wartość, następny krok) | Codex | ✅ |
-| X6 | README: demo rzeczywistego zaproszenia dyrektora po WA5 | Web B (Codex) | ✅ |
-| X7 | Lokalne granice Suspense dla `/login` i `/school` (Next 16) | Web B (Codex) | ✅ |
+
+| #   | Zadanie                                                                         | Kto                         | Stan                                                                                |
+| --- | ------------------------------------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------- |
+| X1  | `docs/DECISIONS.md` (podział czasu, kody, awarie, z czego zrezygnowaliśmy)      |                             | Claude #1 ✅                                                                        |
+| X2  | Web dostępny z telefonu: Railway https://web-production-bde6afe4.up.railway.app | Claude #1                   | ✅                                                                                  |
+| X3  | README: panele, scenariusze demo krok po kroku, testy i dokumenty               | Codex                       | ✅                                                                                  |
+| X4  | Świeży seed w Cloud przed demo + próba generalna S1→S7                          |                             |                                                                                     |
+| X5  | Speech (problem, rozwiązanie, demo, wartość, następny krok)                     | Codex                       | ✅                                                                                  |
+| X6  | README: demo rzeczywistego zaproszenia dyrektora po WA5                         | Web B (Codex)               | ✅                                                                                  |
+| X7  | Lokalne granice Suspense dla `/login` i `/school` (Next 16)                     | Web B (Codex)               | ✅                                                                                  |
+| X8  | Dokumentacja po audycie: README, speech, decyzje i dziennik AI                  | Codex (worker dokumentacji) | ✅ etykiety sprawdzone w kodzie; oczekujące migracje DB opisane jako następne kroki |
 
 ## Pomysły (po MVP)
 
-| ID | Pomysł | Jak zbudować | Scenariusz |
-|---|---|---|---|
-| P1 | **Awaria obiektu (np. pęknięta rura) → zwrot + alternatywa w okolicy.** Obiekt nagle staje się niedostępny: gracz od razu dostaje zwrot pieniędzy **i** propozycję innego wolnego obiektu tego samego typu w pobliżu, na ten sam termin, z rezerwacją jednym kliknięciem. | Awaria = blokada awaryjna (`add_school_block` / `add_operator_block`) – już przestawia rezerwacje na `TO_RESCHEDULE` z powiadomieniem. Dodać: współrzędne obiektu (`facilities.lat/lng`), RPC `suggest_alternatives(p_entry_id)` → wolne obiekty tego samego typu w tym samym czasie, sortowane po odległości; `resolve_conflict` z opcjonalnym `p_new_facility_id` (przeniesienie na inny obiekt z dopłatą/zwrotem różnicy ceny, nowy kod). W mobile: w powiadomieniu „Zwrot” + lista „W okolicy wolne o tej godzinie”. | S3, „co gdy technologia zawodzi” |
-| P2 | **Portfel (saldo) + asystent AI przez MCP.** Użytkownik doładowuje saldo (np. 1000 zł) i płaci za rezerwacje z salda, bez bramki przy każdej godzinie (wygodne dla klubów i stałych grup). Na saldzie można zbudować serwer MCP: rozmawiasz z asystentem („zarezerwuj Orlik w czwartki 19–20 do końca semestru”), on szuka terminów, ustala szczegóły i kupuje z salda. | Saldo jako księga: tabela `wallet_ledger` (wpłata / obciążenie / zwrot, kwota, `entry_id`), saldo = suma, zmiany tylko przez RPC (`top_up` przez route handler bramki, `pay_from_wallet(p_entry_id)` w tej samej transakcji co PAID + kod). Zwroty (`cancel_reservation`, blokady szkoły) wracają na saldo. MCP: osobny serwer z narzędziami `search_availability`, `create_reservation`, `pay_from_wallet`, `list_my_bookings`, `cancel`, wołający te same RPC tokenem użytkownika (OAuth, zakres tylko jego konta). Bezpieczeństwo: limit kwoty na transakcję i na dzień dla MCP, potwierdzenie użytkownika przed obciążeniem powyżej progu, audit log każdej akcji agenta, możliwość odebrania dostępu. | S4 (klub na semestr), „następny krok” w speechu |
+| ID  | Pomysł                                                                                                                                                                                                                                                                                                                                                                  | Jak zbudować                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Scenariusz                                      |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| P1  | **Awaria obiektu (np. pęknięta rura) → zwrot + alternatywa w okolicy.** Obiekt nagle staje się niedostępny: gracz od razu dostaje zwrot pieniędzy **i** propozycję innego wolnego obiektu tego samego typu w pobliżu, na ten sam termin, z rezerwacją jednym kliknięciem.                                                                                               | Awaria = blokada awaryjna (`add_school_block` / `add_operator_block`) – już przestawia rezerwacje na `TO_RESCHEDULE` z powiadomieniem. Dodać: współrzędne obiektu (`facilities.lat/lng`), RPC `suggest_alternatives(p_entry_id)` → wolne obiekty tego samego typu w tym samym czasie, sortowane po odległości; `resolve_conflict` z opcjonalnym `p_new_facility_id` (przeniesienie na inny obiekt z dopłatą/zwrotem różnicy ceny, nowy kod). W mobile: w powiadomieniu „Zwrot” + lista „W okolicy wolne o tej godzinie”.                                                                                                                                                                                   | S3, „co gdy technologia zawodzi”                |
+| P2  | **Portfel (saldo) + asystent AI przez MCP.** Użytkownik doładowuje saldo (np. 1000 zł) i płaci za rezerwacje z salda, bez bramki przy każdej godzinie (wygodne dla klubów i stałych grup). Na saldzie można zbudować serwer MCP: rozmawiasz z asystentem („zarezerwuj Orlik w czwartki 19–20 do końca semestru”), on szuka terminów, ustala szczegóły i kupuje z salda. | Saldo jako księga: tabela `wallet_ledger` (wpłata / obciążenie / zwrot, kwota, `entry_id`), saldo = suma, zmiany tylko przez RPC (`top_up` przez route handler bramki, `pay_from_wallet(p_entry_id)` w tej samej transakcji co PAID + kod). Zwroty (`cancel_reservation`, blokady szkoły) wracają na saldo. MCP: osobny serwer z narzędziami `search_availability`, `create_reservation`, `pay_from_wallet`, `list_my_bookings`, `cancel`, wołający te same RPC tokenem użytkownika (OAuth, zakres tylko jego konta). Bezpieczeństwo: limit kwoty na transakcję i na dzień dla MCP, potwierdzenie użytkownika przed obciążeniem powyżej progu, audit log każdej akcji agenta, możliwość odebrania dostępu. | S4 (klub na semestr), „następny krok” w speechu |
 
 ## Kamienie milowe (11.12 freeze 8:30, repo 10:00)
+
 - **14:00** – WA1, WA2, M1, M2; DB: D4
 - **18:00** – S1 end-to-end na telefonie (M3, M4, WB1); jeśli mobile nie działa → przepływ w responsywnym Next
 - **22:00** – S2 na zegarze demo (WB2), S3 (WA3, WA4, M5); DB: D5
@@ -76,8 +83,9 @@
 - **08:30** – X1–X5, freeze
 
 ## Odświeżenie UI według makiety
-| Zadanie | Kto | Stan |
-|---|---|---|
-| Wspólne modele izometryczne i mobile UI | Codex (mobile) | ✅ typecheck, lint, bundle iOS; Expo Web: logowanie, filtr, slot, rezerwacje i bilet; test telefonu do wykonania |
-| Web: tokeny, nagłówek, ekrany demo i modele izometryczne | Codex Web | ✅ |
-| Publiczny landing `/`, nawigacja sesji i weryfikacja 1440/390 px | Codex Web A | ✅ typecheck, lint, build, HTTP 200 bez sesji, CTA MOSiR, zrzuty 1440/390 px |
+
+| Zadanie                                                          | Kto            | Stan                                                                                                             |
+| ---------------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Wspólne modele izometryczne i mobile UI                          | Codex (mobile) | ✅ typecheck, lint, bundle iOS; Expo Web: logowanie, filtr, slot, rezerwacje i bilet; test telefonu do wykonania |
+| Web: tokeny, nagłówek, ekrany demo i modele izometryczne         | Codex Web      | ✅                                                                                                               |
+| Publiczny landing `/`, nawigacja sesji i weryfikacja 1440/390 px | Codex Web A    | ✅ typecheck, lint, build, HTTP 200 bez sesji, CTA MOSiR, zrzuty 1440/390 px                                     |
