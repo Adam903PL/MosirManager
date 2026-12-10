@@ -518,6 +518,12 @@ isOneToOne: false
 "assert_super_admin":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"assign_school_admin":
+{ Args: { "p_replace"?: boolean,"p_school_id": string,"p_user_id": string }; Returns: undefined
+                           },
+"block_school_admin":
+{ Args: { "p_user_id": string }; Returns: undefined
+                           },
 "cancel_reservation":
 { Args: { "p_entry_id": string }; Returns: Database["public"]['Enums']["entry_status"]
                            },
@@ -527,6 +533,11 @@ isOneToOne: false
 "confirm_payment":
 { Args: { "p_payment_id": string,"p_provider_tx_id": string }; Returns: {
               "entry_id": string,"payment_status": Database["public"]['Enums']["payment_status"]
+            }[]
+                           },
+"create_admin_invitation":
+{ Args: { "p_email": string,"p_school_id": string }; Returns: {
+              "existing_user": boolean,"invitation_id": string
             }[]
                            },
 "create_reservation":
@@ -563,6 +574,11 @@ isOneToOne: false
 "issue_service_code":
 { Args: { "p_facility_id": string,"p_minutes"?: number }; Returns: {
               "credential_id": string,"pin": string,"qr_token": string,"valid_to": string
+            }[]
+                           },
+"list_school_admins":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "display_name": string,"email": string,"school_ids": (string)[],"school_names": (string)[],"status": string,"user_id": string
             }[]
                            },
 "preview_school_block":
