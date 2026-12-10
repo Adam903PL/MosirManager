@@ -73,3 +73,8 @@
 - **22:00** – S2 na zegarze demo (WB2), S3 (WA3, WA4, M5); DB: D5
 - **02:00** – pulpit dyspozytora S6/S7 (WB3, WB4), zaproszenia (WA5)
 - **08:30** – X1–X5, freeze
+
+## Odświeżenie UI według makiety
+| Zadanie | Kto | Stan |
+|---|---|---|
+| Wspólne modele izometryczne i mobile UI | Codex (mobile) | W toku |
