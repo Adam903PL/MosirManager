@@ -1,0 +1,428 @@
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { Database } from '@mosir/shared';
+
+import { Badge, Banner, Button, Card, LoadingState } from '@/components/ui';
+import { MonoFont, Spacing, useAppTheme } from '@/constants/theme';
+import {
+  entryStatusLabel,
+  formatCountdownMmSs,
+  formatPln,
+  formatWarsawDateRange,
+  parsePgTimestamp,
+  parseTstzrange,
+} from '@/lib/format';
+import { supabase, webUrl } from '@/lib/supabase';
+
+type EntryStatus = Database['public']['Enums']['entry_status'];
+
+type SummaryParams = {
+  entryId: string;
+  paymentId?: string;
+  facilityName?: string;
+  startIso?: string;
+  endIso?: string;
+  people?: string;
+  amountPln?: string;
+  expiresAt?: string;
+  serverNow?: string;
+};
+
+type SummaryState = {
+  entryId: string;
+  paymentId: string | null;
+  facilityName: string;
+  startDate: Date | null;
+  endDate: Date | null;
+  people: number;
+  amountPln: number;
+  status: EntryStatus;
+  expiresAtMs: number | null;
+  clockOffsetMs: number;
+};
+
+function buildInitialSummary(params: SummaryParams): SummaryState | null {
+  if (
+    !params.entryId ||
+    !params.paymentId ||
+    !params.facilityName ||
+    !params.startIso ||
+    !params.endIso ||
+    !params.amountPln ||
+    !params.expiresAt ||
+    !params.serverNow
+  ) {
+    return null;
+  }
+  const serverMs = parsePgTimestamp(params.serverNow).getTime();
+  const expiresAtMs = parsePgTimestamp(params.expiresAt).getTime();
+  return {
+    entryId: params.entryId,
+    paymentId: params.paymentId,
+    facilityName: params.facilityName,
+    startDate: parsePgTimestamp(params.startIso),
+    endDate: parsePgTimestamp(params.endIso),
+    people: Number(params.people ?? '1') || 1,
+    amountPln: Number(params.amountPln) || 0,
+    status: 'PENDING',
+    expiresAtMs: Number.isNaN(expiresAtMs) ? null : expiresAtMs,
+    clockOffsetMs: Number.isNaN(serverMs) ? 0 : serverMs - Date.now(),
+  };
+}
+
+async function fetchSummaryFromServer(
+  entryId: string,
+): Promise<{ data: SummaryState | null; error: string | null }> {
+  await supabase.rpc('expire_pending');
+
+  const [entryRes, nowRes] = await Promise.all([
+    supabase
+      .from('calendar_entries')
+      .select('id, status, period, people_count, expires_at, facilities(name), payments(id, amount_pln, status)')
+      .eq('id', entryId)
+      .maybeSingle(),
+    supabase.rpc('app_now'),
+  ]);
+
+  if (entryRes.error) {
+    return { data: null, error: entryRes.error.message };
+  }
+  if (!entryRes.data) {
+    return { data: null, error: 'Nie znaleziono rezerwacji.' };
+  }
+
+  const row = entryRes.data as {
+    id: string;
+    status: EntryStatus;
+    period: unknown;
+    people_count: number | null;
+    expires_at: string | null;
+    facilities: { name: string } | null;
+    payments: { id: string; amount_pln: number; status: string }[] | null;
+  };
+
+  const parsedPeriod = parseTstzrange(row.period);
+  const payment = row.payments?.[0] ?? null;
+  const serverNowMs =
+    nowRes.data && typeof nowRes.data === 'string'
+      ? parsePgTimestamp(nowRes.data).getTime()
+      : Date.now();
+  const expiresAtMs = row.expires_at ? parsePgTimestamp(row.expires_at).getTime() : null;
+
+  return {
+    data: {
+      entryId: row.id,
+      paymentId: payment?.id ?? null,
+      facilityName: row.facilities?.name ?? 'Obiekt',
+      startDate: parsedPeriod?.start ?? null,
+      endDate: parsedPeriod?.end ?? null,
+      people: row.people_count ?? 1,
+      amountPln: payment?.amount_pln ?? 0,
+      status: row.status,
+      expiresAtMs,
+      clockOffsetMs: serverNowMs - Date.now(),
+    },
+    error: null,
+  };
+}
+
+export default function ReservationSummaryScreen() {
+  const params = useLocalSearchParams<SummaryParams>();
+  const router = useRouter();
+  const theme = useAppTheme();
+
+  const [summary, setSummary] = useState<SummaryState | null>(() => buildInitialSummary(params));
+  const [loading, setLoading] = useState(() => buildInitialSummary(params) === null);
+  const [checkingStatus, setCheckingStatus] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [nowTickMs, setNowTickMs] = useState(() => Date.now());
+  const expiredCheckedRef = useRef(false);
+
+  const syncFromServer = useCallback(
+    async (entryId: string) => {
+      const res = await fetchSummaryFromServer(entryId);
+      if (res.error) {
+        setError(res.error);
+        return null;
+      }
+      if (res.data) {
+        setError(null);
+        setSummary(res.data);
+        if (res.data.status === 'PAID') {
+          router.replace({ pathname: '/reservation/[id]', params: { id: res.data.entryId } });
+        }
+      }
+      return res.data;
+    },
+    [router],
+  );
+
+  useEffect(() => {
+    if (!params.entryId) return;
+    if (buildInitialSummary(params) !== null) return;
+    let active = true;
+    void fetchSummaryFromServer(params.entryId).then((res) => {
+      if (!active) return;
+      if (res.error) {
+        setError(res.error);
+      } else if (res.data) {
+        setSummary(res.data);
+        if (res.data.status === 'PAID') {
+          router.replace({ pathname: '/reservation/[id]', params: { id: res.data.entryId } });
+        }
+      }
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [params, router]);
+
+  useEffect(() => {
+    if (!summary || summary.status !== 'PENDING') return;
+    const id = setInterval(() => {
+      setNowTickMs(Date.now());
+    }, 500);
+    return () => clearInterval(id);
+  }, [summary]);
+
+  const remainingMs =
+    summary && summary.status === 'PENDING' && summary.expiresAtMs !== null
+      ? Math.max(0, summary.expiresAtMs - (nowTickMs + summary.clockOffsetMs))
+      : 0;
+
+  useEffect(() => {
+    if (!summary || summary.status !== 'PENDING' || summary.expiresAtMs === null) return;
+    if (remainingMs === 0 && !expiredCheckedRef.current) {
+      expiredCheckedRef.current = true;
+      void syncFromServer(summary.entryId);
+    }
+  }, [remainingMs, summary, syncFromServer]);
+
+  const handlePay = async () => {
+    if (!summary?.paymentId) {
+      setError('Brak identyfikatora płatności.');
+      return;
+    }
+    setError(null);
+    const payUrl = `${webUrl.replace(/\/$/, '')}/pay/${summary.paymentId}`;
+
+    try {
+      await WebBrowser.openBrowserAsync(payUrl);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Nie udało się otworzyć strony płatności.');
+      return;
+    }
+
+    setCheckingStatus(true);
+    await syncFromServer(summary.entryId);
+    setCheckingStatus(false);
+  };
+
+  const handleManualCheck = async () => {
+    if (!summary) return;
+    setCheckingStatus(true);
+    await syncFromServer(summary.entryId);
+    setCheckingStatus(false);
+  };
+
+  const handleCancel = () => {
+    if (!summary) return;
+    Alert.alert(
+      'Anulować rezerwację?',
+      'Termin natychmiast wróci do puli wolnych godzin.',
+      [
+        { text: 'Nie', style: 'cancel' },
+        {
+          text: 'Tak, anuluj',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              setCancelling(true);
+              const { error: cancelError } = await supabase.rpc('cancel_reservation', {
+                p_entry_id: summary.entryId,
+              });
+              setCancelling(false);
+              if (cancelError) {
+                setError(cancelError.message);
+                return;
+              }
+              router.replace('/(tabs)/reservations');
+            })();
+          },
+        },
+      ],
+    );
+  };
+
+  if (loading) {
+    return <LoadingState label="Wczytywanie podsumowania…" />;
+  }
+
+  if (!summary) {
+    return (
+      <View style={[styles.emptyContainer, { backgroundColor: theme.background }]}>
+        <Stack.Screen options={{ title: 'Podsumowanie' }} />
+        {error ? <Banner message={error} tone="danger" /> : null}
+        <Button title="Wróć do obiektów" onPress={() => router.replace('/')} />
+      </View>
+    );
+  }
+
+  const isExpired = summary.status === 'EXPIRED';
+  const isPending = summary.status === 'PENDING';
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: theme.background }}
+      contentContainerStyle={styles.content}>
+      <Stack.Screen options={{ title: 'Podsumowanie rezerwacji' }} />
+
+      {error ? <Banner message={error} tone="danger" /> : null}
+
+      <Card>
+        <View style={styles.topRow}>
+          <Badge
+            label={entryStatusLabel(summary.status)}
+            tone={isPending ? 'warning' : isExpired ? 'danger' : 'neutral'}
+          />
+          <Text style={[styles.price, { color: theme.primary }]}>
+            {formatPln(summary.amountPln)}
+          </Text>
+        </View>
+
+        <Text style={[styles.facilityName, { color: theme.text }]}>{summary.facilityName}</Text>
+
+        {summary.startDate && summary.endDate ? (
+          <Text style={[styles.detailText, { color: theme.textSecondary }]}>
+            Termin: {formatWarsawDateRange(summary.startDate, summary.endDate)}
+          </Text>
+        ) : null}
+
+        <Text style={[styles.detailText, { color: theme.textSecondary }]}>
+          Liczba osób: {summary.people}
+        </Text>
+      </Card>
+
+      {isPending ? (
+        <Card>
+          <Text style={[styles.timerLabel, { color: theme.textMuted }]}>
+            Czas na opłacenie rezerwacji
+          </Text>
+          <Text
+            style={[
+              styles.timerValue,
+              {
+                color: remainingMs <= 60_000 ? theme.danger : theme.warning,
+                fontFamily: MonoFont,
+              },
+            ]}>
+            {formatCountdownMmSs(remainingMs)}
+          </Text>
+          <Text style={[styles.timerHint, { color: theme.textSecondary }]}>
+            Slot jest zablokowany dla Ciebie na 15 minut (według zegara serwera). Po tym czasie
+            wróci do puli.
+          </Text>
+
+          <View style={styles.actions}>
+            <Button
+              title={`Zapłać ${formatPln(summary.amountPln)}`}
+              loading={checkingStatus}
+              onPress={() => void handlePay()}
+            />
+            <Button
+              title="Odśwież status płatności"
+              variant="secondary"
+              loading={checkingStatus}
+              onPress={() => void handleManualCheck()}
+            />
+            <Button
+              title="Anuluj rezerwację"
+              variant="ghost"
+              loading={cancelling}
+              onPress={handleCancel}
+            />
+          </View>
+        </Card>
+      ) : null}
+
+      {isExpired ? (
+        <Card>
+          <Banner
+            message="Rezerwacja wygasła – płatność nie została zakończona w wyznaczonym czasie. Termin wrócił do puli i nie wydano kodu dostępu."
+            tone="danger"
+          />
+          <Button title="Wybierz inny termin" onPress={() => router.replace('/')} />
+        </Card>
+      ) : null}
+
+      {!isPending && !isExpired ? (
+        <Card>
+          <Text style={[styles.detailText, { color: theme.textSecondary }]}>
+            Status rezerwacji: {entryStatusLabel(summary.status)}.
+          </Text>
+          <Button
+            title="Przejdź do moich rezerwacji"
+            onPress={() => router.replace('/(tabs)/reservations')}
+          />
+        </Card>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  emptyContainer: {
+    flex: 1,
+    padding: Spacing.lg,
+    gap: Spacing.lg,
+    justifyContent: 'center',
+  },
+  content: {
+    padding: Spacing.lg,
+    gap: Spacing.lg,
+  },
+  topRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  price: {
+    fontSize: 22,
+    fontWeight: '800',
+  },
+  facilityName: {
+    fontSize: 22,
+    fontWeight: '800',
+  },
+  detailText: {
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  timerLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    textAlign: 'center',
+  },
+  timerValue: {
+    fontSize: 44,
+    fontWeight: '800',
+    textAlign: 'center',
+    letterSpacing: 2,
+    marginVertical: Spacing.xs,
+  },
+  timerHint: {
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: 'center',
+  },
+  actions: {
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+  },
+});

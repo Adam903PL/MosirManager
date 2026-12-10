@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Pressable,
@@ -8,9 +8,9 @@ import {
   Text,
   View,
 } from 'react-native';
-import type { Database } from '@mosir/shared';
+import { MAX_RESERVATION_HOURS, type Database } from '@mosir/shared';
 
-import { Badge, Banner, Card, LoadingState, type BadgeTone } from '@/components/ui';
+import { Badge, Banner, Button, Card, LoadingState, type BadgeTone } from '@/components/ui';
 import { Radius, Spacing, useAppTheme } from '@/constants/theme';
 import {
   accessModeLabel,
@@ -151,21 +151,29 @@ async function fetchFacilityScreenData(facilityId: string): Promise<LoadedFacili
 
 export default function FacilityDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
   const theme = useAppTheme();
 
   const [facility, setFacility] = useState<FacilityDetail | null>(null);
   const [accessPath, setAccessPath] = useState<AccessPathItem[]>([]);
   const [dayGroups, setDayGroups] = useState<DayGroup[]>([]);
-  const [selectedSlotStart, setSelectedSlotStart] = useState<string | null>(null);
+  const [selectedSlot, setSelectedSlot] = useState<SlotItem | null>(null);
+  const [hours, setHours] = useState(1);
+  const [people, setPeople] = useState(1);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [booking, setBooking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [bookingError, setBookingError] = useState<string | null>(null);
 
   const applyLoaded = useCallback((res: LoadedFacilityData) => {
     setFacility(res.facility);
     setAccessPath(res.accessPath);
     setDayGroups(res.dayGroups);
     setError(res.error);
+    if (res.facility) {
+      setPeople((prev) => Math.min(Math.max(prev, 1), res.facility!.capacity));
+    }
   }, []);
 
   useEffect(() => {
@@ -189,20 +197,105 @@ export default function FacilityDetailScreen() {
     setRefreshing(false);
   }, [id, applyLoaded]);
 
+  // Zbiór startów wolnych slotów w ms – pozwala sprawdzić ciągłość 2h i 3h (nawet przy zmianie czasu DST).
+  const availableStartSet = new Set<number>();
+  for (const group of dayGroups) {
+    for (const slot of group.slots) {
+      availableStartSet.add(slot.startDate.getTime());
+    }
+  }
+
+  const getMaxConsecutiveHours = (slot: SlotItem | null): number => {
+    if (!slot) return 1;
+    const t0 = slot.startDate.getTime();
+    let maxH = 1;
+    for (let h = 2; h <= MAX_RESERVATION_HOURS; h++) {
+      if (availableStartSet.has(t0 + (h - 1) * 3600 * 1000)) {
+        maxH = h;
+      } else {
+        break;
+      }
+    }
+    return maxH;
+  };
+
+  const maxHoursForSelected = getMaxConsecutiveHours(selectedSlot);
+
+  const handleSelectSlot = (slot: SlotItem) => {
+    setBookingError(null);
+    setSelectedSlot(slot);
+    const maxH = getMaxConsecutiveHours(slot);
+    setHours((prev) => Math.min(prev, maxH));
+  };
+
+  const handleReserve = async () => {
+    if (!id || !facility || !selectedSlot) return;
+    setBookingError(null);
+    setBooking(true);
+
+    const { data, error: rpcError } = await supabase.rpc('create_reservation', {
+      p_facility_id: id,
+      p_start: selectedSlot.slotStart,
+      p_hours: hours,
+      p_people: people,
+    });
+
+    setBooking(false);
+
+    if (rpcError) {
+      setBookingError(rpcError.message);
+      // Odśwież wolne sloty, bo termin mógł zostać właśnie zajęty przez kogoś innego.
+      const fresh = await fetchFacilityScreenData(id);
+      applyLoaded(fresh);
+      setSelectedSlot(null);
+      return;
+    }
+
+    const row = data?.[0];
+    if (!row) {
+      setBookingError('Nie udało się utworzyć rezerwacji.');
+      return;
+    }
+
+    const endIso = new Date(
+      selectedSlot.startDate.getTime() + hours * 3600 * 1000,
+    ).toISOString();
+
+    router.push({
+      pathname: '/reservation/summary',
+      params: {
+        entryId: row.entry_id,
+        paymentId: row.payment_id,
+        facilityId: facility.id,
+        facilityName: facility.name,
+        startIso: selectedSlot.slotStart,
+        endIso,
+        hours: String(hours),
+        people: String(people),
+        amountPln: String(row.amount_pln),
+        expiresAt: row.expires_at,
+        serverNow: row.server_now,
+      },
+    });
+  };
+
   if (loading) {
     return <LoadingState label="Wczytywanie obiektu i dostępności…" />;
   }
 
   return (
-    <>
+    <View style={[styles.screen, { backgroundColor: theme.background }]}>
       <Stack.Screen options={{ title: facility?.name ?? 'Obiekt' }} />
       <ScrollView
-        style={{ backgroundColor: theme.background }}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          selectedSlot ? styles.contentWithDrawer : undefined,
+        ]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={() => void handleRefresh()} />
         }>
         {error ? <Banner message={error} tone="danger" /> : null}
+        {bookingError ? <Banner message={bookingError} tone="danger" /> : null}
 
         {facility ? (
           <>
@@ -299,11 +392,11 @@ export default function FacilityDetailScreen() {
                     <Text style={[styles.dayHeader, { color: theme.text }]}>{group.label}</Text>
                     <View style={styles.slotsGrid}>
                       {group.slots.map((slot) => {
-                        const isSelected = selectedSlotStart === slot.slotStart;
+                        const isSelected = selectedSlot?.slotStart === slot.slotStart;
                         return (
                           <Pressable
                             key={slot.slotStart}
-                            onPress={() => setSelectedSlotStart(slot.slotStart)}
+                            onPress={() => handleSelectSlot(slot)}
                             style={({ pressed }) => [
                               styles.slotPill,
                               {
@@ -330,15 +423,116 @@ export default function FacilityDetailScreen() {
           </>
         ) : null}
       </ScrollView>
-    </>
+
+      {facility && selectedSlot ? (
+        <View
+          style={[
+            styles.bookingBar,
+            { backgroundColor: theme.surface, borderTopColor: theme.border },
+          ]}>
+          <View style={styles.bookingHeader}>
+            <Text style={[styles.bookingTitle, { color: theme.text }]}>
+              Start: {formatWarsawTime(selectedSlot.startDate)}–
+              {formatWarsawTime(
+                new Date(selectedSlot.startDate.getTime() + hours * 3600 * 1000),
+              )}
+            </Text>
+            <Text style={[styles.bookingPrice, { color: theme.primary }]}>
+              {formatPln(facility.price_per_hour_pln * hours)}
+            </Text>
+          </View>
+
+          <View style={styles.controlsRow}>
+            <View style={styles.controlGroup}>
+              <Text style={[styles.controlLabel, { color: theme.textMuted }]}>Czas gry</Text>
+              <View style={styles.hoursRow}>
+                {[1, 2, 3].map((h) => {
+                  const allowed = h <= maxHoursForSelected;
+                  const active = hours === h;
+                  return (
+                    <Pressable
+                      key={h}
+                      disabled={!allowed}
+                      onPress={() => setHours(h)}
+                      style={[
+                        styles.hourBtn,
+                        {
+                          backgroundColor: active ? theme.primary : theme.surfaceMuted,
+                          borderColor: active ? theme.primary : theme.border,
+                          opacity: allowed ? 1 : 0.35,
+                        },
+                      ]}>
+                      <Text
+                        style={[
+                          styles.hourBtnText,
+                          { color: active ? theme.primaryText : theme.text },
+                        ]}>
+                        {h}h
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={styles.controlGroup}>
+              <Text style={[styles.controlLabel, { color: theme.textMuted }]}>
+                Osoby (1–{facility.capacity})
+              </Text>
+              <View style={styles.stepperRow}>
+                <Pressable
+                  disabled={people <= 1}
+                  onPress={() => setPeople((p) => Math.max(1, p - 1))}
+                  style={[
+                    styles.stepBtn,
+                    {
+                      backgroundColor: theme.surfaceMuted,
+                      borderColor: theme.border,
+                      opacity: people <= 1 ? 0.4 : 1,
+                    },
+                  ]}>
+                  <Text style={[styles.stepBtnText, { color: theme.text }]}>−</Text>
+                </Pressable>
+                <Text style={[styles.peopleCount, { color: theme.text }]}>{people}</Text>
+                <Pressable
+                  disabled={people >= facility.capacity}
+                  onPress={() => setPeople((p) => Math.min(facility.capacity, p + 1))}
+                  style={[
+                    styles.stepBtn,
+                    {
+                      backgroundColor: theme.surfaceMuted,
+                      borderColor: theme.border,
+                      opacity: people >= facility.capacity ? 0.4 : 1,
+                    },
+                  ]}>
+                  <Text style={[styles.stepBtnText, { color: theme.text }]}>+</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+
+          <Button
+            title={`Rezerwuj (${formatPln(facility.price_per_hour_pln * hours)})`}
+            loading={booking}
+            onPress={() => void handleReserve()}
+          />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
   content: {
     padding: Spacing.lg,
     gap: Spacing.lg,
     paddingBottom: Spacing.xxl,
+  },
+  contentWithDrawer: {
+    paddingBottom: 220,
   },
   badgesRow: {
     flexDirection: 'row',
@@ -438,5 +632,78 @@ const styles = StyleSheet.create({
   slotText: {
     fontSize: 15,
     fontWeight: '700',
+  },
+  bookingBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderTopWidth: 1,
+    padding: Spacing.lg,
+    gap: Spacing.md,
+  },
+  bookingHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  bookingTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  bookingPrice: {
+    fontSize: 20,
+    fontWeight: '800',
+  },
+  controlsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
+  },
+  controlGroup: {
+    gap: Spacing.xs,
+  },
+  controlLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  hoursRow: {
+    flexDirection: 'row',
+    gap: Spacing.xs,
+  },
+  hourBtn: {
+    minWidth: 44,
+    height: 38,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hourBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  stepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  stepBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepBtnText: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  peopleCount: {
+    fontSize: 16,
+    fontWeight: '700',
+    minWidth: 28,
+    textAlign: 'center',
   },
 });
