@@ -193,6 +193,8 @@ Nowa blokada szkoły wypełnia tylko luki w istniejącym czasie szkoły; wcześn
 Zakres już w całości szkolny daje błąd „W tym czasie obiekt już należy do szkoły.”.
 RPC `remove_school_block` zdejmuje wszystkie niezakończone części jednej blokady dodanej przez szkołę/MOSiR,
 zachowując stały plan lekcji. Zdjęcie nie przywraca przesuniętych rezerwacji ani kodów.
+W `/school` lista **„Dodane blokady szkoły”** pokazuje takie blokady (części jednej blokady jako jedną pozycję);
+**„Zdejmij blokadę”** otwiera potwierdzenie z powodem i okresami, a po zatwierdzeniu kalendarz wraca do stanu sprzed blokady.
 
 ### S6 – pięć błędnych kodów i alert dyspozytora
 
