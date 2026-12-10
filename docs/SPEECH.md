@@ -1,117 +1,155 @@
 # MosirManager — speech i plan demo
 
-Materiał dla osoby prezentującej i operatora demo na hackathonie „Sport po dzwonku”. Na narrację przeznaczamy około 5 minut; czas klikania i oczekiwania na odświeżenie ekranów należy doliczyć. Nagłówków, instrukcji operatora i odpowiedzi dla jury nie czytamy w głównej prezentacji. Przed wystąpieniem robimy próbę ze stoperem.
+Materiał dla prezentera i operatora na hackathon „Sport po dzwonku”. Narracja zajmuje około 5 minut;
+czas klikania trzeba zmierzyć na próbie. Instrukcji i Q&A nie czytamy w głównej prezentacji.
+Kolejność poniżej jest wspólna z §9 [CLAUDE.md](../CLAUDE.md).
 
-Próba scenariuszy S1, S2, S3, S6 i S7 na Supabase Cloud: **30/30 kroków przez API i web po migracjach audytu**.
-**151 testów pgTAP zielonych; CI na GitHubie zielone**.
-Próbę API/web odtwarza `pnpm rehearsal` (`scripts/rehearsal.mjs`), z konfiguracją mobile i działającym web.
-Ten wynik nie zastępuje próby na fizycznym telefonie z Expo Go ani testu prawdziwych zamków i płatności.
+Stan po poprawkach z nocy 10/11.12: **245 testów pgTAP w 17 plikach, wszystkie zielone** (wynik strumienia DB),
+**29/29 testów jednostkowych PASS** (`pnpm test:unit`, w tym 10 testów logiki mobile).
+Próba Cloud po wszystkich zmianach i wdrożeniu web: **29/29 kroków PASS — S1, S2, S3, S6, S7**
+(wynik koordynatora). Wynik nie zastępuje testu fizycznego telefonu, zamków ani prawdziwej bramki płatniczej.
 
 ## Tekst do powiedzenia
 
-### Problem
+### Problem i rozwiązanie
 
-Po lekcjach szkolne boiska i sale stoją puste, a mieszkańcy szukają miejsca do wspólnego sportu. Każda szkoła ma inne zasady: telefon, mail, klucz u woźnego. Samo znalezienie wolnej godziny wymaga ustaleń, a szkoła musi jeszcze zorganizować otwarcie i zamknięcie obiektu.
+Po lekcjach szkolne boiska i sale stoją puste, a mieszkańcy szukają miejsca do wspólnego sportu.
+Każda szkoła ma inne zasady: telefon, mail, klucz u woźnego. Samo znalezienie wolnej godziny wymaga ustaleń.
 
-### Rozwiązanie
+MosirManager daje jeden proces: wybieram obiekt i termin, płacę, dostaję PIN i QR w telefonie.
+Rezerwuję cały obiekt dla grupy, płacę za godzinę, a jako organizator odpowiadam za grupę.
+Mamy aplikację mieszkańca, panel szkoły i pulpit MOSiR. Szkoła zachowuje pierwszeństwo:
+rezerwacja komercyjna w czasie szkoły jest niemożliwa, również dla administratora MOSiR. Pilnuje tego baza.
 
-MosirManager łączy te potrzeby w jednym procesie. Mieszkaniec wybiera obiekt i termin, rezerwuje cały obiekt dla grupy, płaci i dostaje w telefonie PIN oraz QR. Na obiekcie samoobsługowym wchodzi bez recepcji. Cena dotyczy godziny wynajmu obiektu, a organizator odpowiada za grupę.
+### 1. S1 — rezerwacja, płatność, wejście
 
-Mamy trzy panele: aplikację mieszkańca, panel szkoły zarządzającej swoim czasem oraz pulpit MOSiR z rezerwacjami, urządzeniami i alertami. Szkoła zachowuje pierwszeństwo. W czasie szkolnym nikt nie może zrobić rezerwacji komercyjnej, również administrator MOSiR. Pilnuje tego baza danych.
+Jan wybiera Orlik przy Husarskiej we wtorek od dziewiętnastej do dwudziestej.
+Płaci osiemdziesiąt złotych z salda i dostaje bilet z PIN-em i QR.
+Przesuwamy zegar na osiemnastą pięćdziesiąt pięć: PIN otwiera bramę w symulatorze, a MOSiR widzi zdarzenie.
+Kod obejmuje tylko ścieżkę tego obiektu i działa od dziesięciu minut przed grą do jej końca.
 
-### Demo — S1: godzina na Orliku
+### 2. S8 — światło
 
-Zaczynamy od publicznej strony MosirManager pod `/`: pokazuje usługę i wejścia do paneli.
+Przesuwamy zegar na start gry: światło się włącza. Pięć minut po końcu gaśnie.
+Przy rezerwacjach jedna po drugiej zostaje włączone. Dyspozytor widzi stan w pulpicie.
 
-Jan ma na koncie tysiąc złotych salda. Rezerwuje Orlik przy Husarskiej we wtorek od dziewiętnastej do dwudziestej, wybiera płatność z salda w aplikacji mobilnej, ogląda animację płatności symulowanej i otrzymuje bilet z PIN-em oraz QR. Przesuwamy zegar na osiemnastą pięćdziesiąt pięć: PIN otwiera bramę w symulatorze, a MOSiR widzi zdarzenie.
+### 3. S2 — porzucona płatność
 
-Po demonstracji wejścia możemy anulować tę rezerwację w panelu MOSiR i pokazać powrót salda Jana z 920 do 1000 zł.
+Ola rezerwuje termin i nie płaci. Przesuwamy zegar o piętnaście minut, odświeżamy status:
+rezerwacja wygasła, termin wrócił do puli, kod nigdy nie powstał.
 
-### Demo — S2: porzucona płatność
+### 4. S3 — pierwszeństwo szkoły
 
-Ola wybiera termin i zamyka płatność w aplikacji bez potwierdzania; przesuwamy zegar o piętnaście minut. Rezerwacja wygasa, termin wraca do puli, a kod dostępu nigdy nie powstaje.
+Dyrektor dodaje dzień otwarty w sobotę od dziewiątej do czternastej. Przed zapisem widzi kolizje.
+Jan dostaje powiadomienie, stary kod traci ważność, a Jan wybiera przeniesienie albo zwrot.
+Zwrot płatności z salda wraca na saldo. Bez decyzji przed początkiem rezerwacji system zwróci ją automatycznie.
 
-### Demo — S3: szkoła zmienia plan
+### 5. S6 — próby zgadywania kodu
 
-Dyrektor dodaje dzień otwarty w sobotę od dziewiątej do czternastej i przed zatwierdzeniem widzi kolizje. Jan dostaje powiadomienie, jego stary kod traci ważność, a on wybiera przeniesienie rezerwacji albo zwrot. Jeśli nie zdecyduje przed początkiem rezerwacji, system automatycznie zwróci pieniądze i wyśle powiadomienie.
+Pięć błędnych PIN-ów daje alert MOSiR i blokadę PIN-ów całego obiektu. Dyspozytor widzi historię prób.
 
-### Demo — S6: próby zgadywania kodu
+### 6. S7 — słaba bateria
 
-Wpisujemy pięć błędnych PIN-ów w symulatorze. MOSiR dostaje alert, a blokada prób obejmuje cały obiekt, więc zmiana drzwi nie omija zabezpieczenia. Ważny QR biletu nadal wpuszcza gracza; sześciocyfrowy PIN czeka na koniec blokady.
+Raportujemy osiemnaście procent baterii: powstaje alert i zadanie serwisu.
+Dyspozytor może zdalnie otworzyć urządzenie online albo wydać czasowy kod serwisowy.
 
-### Demo — S7: słaba bateria
+### 7. Ochrona lekcji
 
-W symulatorze wysyłamy raport baterii na poziomie osiemnastu procent: powstaje alert i zadanie serwisu. Dyspozytor rozwija „Urządzenia i dostęp” i może zdalnie otworzyć urządzenie będące online albo wydać czasowy kod serwisowy.
+W czasie lekcji zwykłe zdalne otwarcie zostaje odrzucone. MOSiR musi wybrać działanie awaryjne i podać powód.
+Dyrektor widzi tę interwencję na czerwono w swoim panelu. Dotyczy to także wydania kodu serwisowego na czas lekcji.
 
-### Wartość
+### 8. Raport dla gminy i wartość
 
-Mieszkaniec zyskuje czytelny termin, cenę i dostęp w telefonie. Szkoła zachowuje kontrolę nad swoim kalendarzem. MOSiR ma wspólny pulpit do obsługi obiektów i awarii. Gmina otrzymuje podstawę do oceny wykorzystania infrastruktury. Wzrost wykorzystania popołudni o pięćdziesiąt procent jest celem pilotażu z briefu, jeszcze nie wynikiem pomiarów.
+Raport pokazuje godziny udostępnione i zarezerwowane, wykorzystanie, przychód i incydenty.
+Możemy wyeksportować CSV albo go wydrukować. Cel pilotażu to wzrost wykorzystania o pięćdziesiąt procent:
+przy założonej bazie trzydziestu procent cel wynosi czterdzieści pięć. Bazę trzeba potwierdzić z gminą;
+nie przedstawiamy jej jako zmierzonego wyniku.
 
-### Bezpieczeństwo i awarie
+Mieszkaniec zyskuje termin, cenę i dostęp w telefonie. Szkoła kontroluje swój czas i widzi interwencje.
+MOSiR ma wspólny pulpit, a gmina dane do oceny pilotażu.
 
-Kod działa od dziesięciu minut przed grą do jej końca i tylko na ścieżce wejścia do wybranego obiektu. Nie zbieramy danych uczestników ani kart płatniczych. Uprawnienia sprawdzamy w bazie, działania operatora zapisujemy w dzienniku. Zamek offline wywołuje alert i wymaga interwencji; nie obiecujemy zdalnego otwarcia bez łączności. Awaryjnie pozostaje klucz, a wyjście musi być zawsze wolne. Basen i obiekty wymagające obsługi pozostają obsługiwane przez personel.
+### AI, granice MVP i następny krok
 
-### Rola AI
+AI tworzyło migracje, funkcje, testy i ekrany. Sprawdzaliśmy je testami, próbą całego przepływu i przeglądami bezpieczeństwa.
+Zewnętrzna ocena znalazła niedziałające potwierdzenia w Expo Web, a przegląd bezpieczeństwa wyścig limitu rezerwacji
+oraz ryzyko usuwania śladów przez zegar demo. Poprawki i sposób ich sprawdzenia zapisaliśmy w dzienniku AI.
 
-AI pomagało tworzyć szkielet projektu, migracje, funkcje bazy, testy i ekrany. Wyniki sprawdzaliśmy testami pgTAP, próbami API oraz przeglądami bezpieczeństwa. Test wykrył możliwość samodzielnego potwierdzenia płatności przez użytkownika. Przeglądy znalazły komunikaty zdradzające istnienie PIN-u oraz zaproszenia mogące nadać rolę dyrektora wcześniej zarejestrowanemu kontu mieszkańca. Najciekawsza pomyłka: testy zaproszeń przechodziły, bo AI założyło w teście, jak działa logowanie Supabase. Dopiero próba na prawdziwym systemie logowania pokazała, że zaproszony dyrektor dostaje zwykłe konto. Poprawiliśmy uprawnienia, odpowiedzi zamka i zasady zaproszeń, dodając testy regresji.
+Płatności i urządzenia są symulowane. Dalej: prawdziwa bramka i zamki, rezerwacje klubowe na semestr,
+OAuth oraz propozycja innego obiektu w razie awarii. Pełny przepływ jednorazowej rezerwacji jest podstawą tego rozwoju.
 
-### Następny krok
+### 9. Bonus MCP — 30 sekund na końcu
 
-Pokazujemy płatności i urządzenia symulowane. Pierwszy kierunek rozwoju, P1, to awaria obiektu: zwrot i propozycja wolnego obiektu w okolicy. Mamy już saldo: Jan płaci za godzinę z wcześniej doładowanego konta, a anulowanie oddaje środki na saldo. Wyróżnikiem jest połączenie salda z rozwijanym asystentem MCP, który pomoże znaleźć termin i rezerwować w granicach uprawnień mieszkańca. Kolejne kroki to rezerwacje cykliczne dla klubów, osobne tory basenu, OAuth Google i Apple, prawdziwy operator płatności oraz zamki z lokalną obsługą kodów offline. Przejście z pięciu do czterdziestu obiektów wymaga sprawdzenia obciążenia, limitów dostawcy zamków i organizacji dyspozytorni.
+Asystent może znaleźć termin i kupić go jako zalogowany mieszkaniec, wyłącznie z salda.
+Najpierw wycenia, potem wymaga potwierdzenia dokładnej kwoty, z limitem domyślnie trzystu złotych.
+Rezerwację widzimy w tej samej aplikacji i panelu MOSiR.
 
 ## Plan demo dla operatora
 
-### Przygotowanie przed wejściem na scenę
+### Przygotowanie
 
-- Uruchom aplikację na telefonie i web dostępny z telefonu. Przygotuj sesje Jana, Oli, dyrektora A i MOSiR; użyj osobnych profili przeglądarki, żeby nie nadpisywać logowania.
-- Przygotuj karty panelu szkoły, pulpitu MOSiR i symulatora. Zegar ustawiaj w strefie Europe/Warsaw; przed próbą zresetuj przesunięcie.
-- Sprawdź saldo Jana: na świeżym seedzie 1000 zł; godzina Husarskiej z salda kosztuje 80 zł, anulowanie zwraca 80 zł.
-- Na świeżych danych wybierz przyszły wtorek z wolnym terminem Husarska 19–20. Sprawdź opłaconą rezerwację Jana w sobotę za tydzień, kolidującą z zakresem 9–14, co najmniej 72 godziny po czasie demo.
-- Przećwicz formularz „Nowa blokada szkoły” i zaproszenie nowego dyrektora na wersji używanej na scenie.
-- Sprawdź, że Husarska nie ma aktywnego lockoutu, a urządzenie Orlika nr 2 jest online. Zamknij poprzednie zadanie baterii, jeśli istnieje; w S7 wyślij raport 18%, aby utworzyć alert i nowe zadanie.
-- Zapewnij łączność telefonu z backendem i płatnością demonstracyjną. Nie resetuj danych w trakcie wystąpienia. Plan B: `pnpm --filter @mosir/mobile web`, te same konta w Expo Web i działający Next z symulatorem; rezerwacja i płatność pozostają w aplikacji mieszkańca. W razie braku sieci pokaż przygotowane zrzuty, nazywając je zapisem wcześniejszej próby.
+- Przygotuj osobne sesje Jana, Oli, dyrektora A i MOSiR; karty `/school`, `/admin`, `/admin/raport`, `/simulator`.
+- Zresetuj przesunięcie zegara. Reset nie odtwarza wygaszonych rezerwacji, kodów ani blokad. Nie resetuj danych w trakcie występu.
+- Wybierz przyszły wolny wtorek Husarska 19–20 i sprawdź saldo Jana (świeży seed: 1000 zł, godzina: 80 zł).
+  Sprawdź brak kolejnej rezerwacji do 20:06, aby pokazać zgaszenie światła. Nie anuluj S1 przed S8.
+- Sprawdź przyszłą opłaconą rezerwację Jana w sobotę za tydzień 10–12 dla S3; zwykła blokada wymaga 72 h wyprzedzenia.
+- Przygotuj online bramę Orlika nr 2, zamknij stare zadanie niskiej baterii i usuń przeszkody z poprzednich prób.
+  Husarska nie może mieć aktywnego lockoutu przed S1. Wybierz też dzień roboczy o 10:00 do pokazania ochrony lekcji.
+- Seed zawiera także 28 dni przykładowej historii pilotażu, na osobnym koncie `mieszkancy@demo.pl`.
+  W raporcie wybierz ostatnie 28 dni albo zakres obejmujący pokazane rezerwacje; jasno nazwij je danymi demo.
+  Przygotuj wolny termin i środki na opcjonalny zakup MCP.
+- Plan B dla telefonu: `pnpm --filter @mosir/mobile web`, te same konta w Expo Web i Next z symulatorem.
+  Mobile łączy się bezpośrednio z Supabase; nie wymaga adresu web do płatności. Bez sieci pokaż podpisany zapis wcześniejszej próby.
 
 ### Kolejność i punkty kontrolne
 
-Narrację S1–S7 czytamy z głównego tekstu powyżej — po 1–2 zdania przy każdym scenariuszu.
+| Krok              | Czynności operatora                                                                                                                                                                        | Co ma zobaczyć jury                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| 1. S1             | Jan: Husarska, przyszły wtorek 19–20, 1 h, osoby w limicie → rezerwacja → timer → „Zapłać” z salda → bilet. MOSiR: skok na 18:55, PIN na bramie i zapleczu.                                | Bilet, zielone otwarcie, OPEN_OK w pulpicie.                                                    |
+| 2. S8             | Skok na 19:00, potem 20:06 tego samego dnia; pokaż LIGHT_ON i LIGHT_OFF oraz stan światła.                                                                                                 | Włączenie na start, zgaszenie po 5 min od końca.                                                |
+| 3. S2             | Ola tworzy przyszłą rezerwację i nie potwierdza płatności. MOSiR: „+15 min”. Ola: „Odśwież status”, potem dostępność.                                                                      | Wygasła, brak kodu, wolny slot. Podsumowanie synchronizuje się też co 15 s.                     |
+| 4. S3             | Reset zegara. Dyrektor A: Husarska, sobota za tydzień 9–14, „Dzień otwarty” → „Pokaż kolizje” → „Zatwierdź blokadę”. Jan: powiadomienie → przeniesienie albo zwrot.                        | Kolizja przed zapisem, czas szkoły, nieważny stary kod i rozwiązany konflikt.                   |
+| 5. S6             | Husarska: 5 nieważnych PIN-ów w 10 min czasu demo, potem alerty MOSiR.                                                                                                                     | ALERT_BRUTE_FORCE i historia prób.                                                              |
+| 6. S7             | Orlik nr 2: bateria 18%, „Wyślij status”. MOSiR: alert, zadanie i zdalne otwarcie online lub kod serwisowy.                                                                                | ALERT_BATTERY i reakcja operatora.                                                              |
+| 7. Ochrona lekcji | Skok na dzień roboczy 10:00 z aktywnym czasem szkoły. MOSiR: „Otwórz zdalnie” → okno „Awaryjnie”, powód interwencji → potwierdzenie. Dyrektor: „Ostatnie zdarzenia” (odświeżanie co 10 s). | Zwykła akcja zablokowana, działanie awaryjne i powód na czerwono u szkoły.                      |
+| 8. Raport gminy   | Reset zegara; `/admin/raport`: przygotowany zakres (do 92 dni), godziny, wykorzystanie vs cel, przychód, incydenty, CSV i druk.                                                            | Cel 30% × 1,5 = 45% jako założenie, raport wszystkich obiektów; szkoła ma własny zakres danych. |
+| 9. Bonus MCP      | Tylko jeśli jest czas: wycena wolnego terminu → potwierdzenie kwoty → zakup z salda; pokaż rezerwację.                                                                                     | Zakup jako mieszkaniec, bez service role, domyślny limit 300 zł.                                |
 
-| Krok                             | Czynności operatora                                                                                                                                                                                                                                                                                                                                             | Co ma zobaczyć jury                                                                                                                                                    |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **0. Landing**                   | Otwórz publiczne `/` na Railway bez logowania. Pokaż usługę i wejścia do paneli.                                                                                                                                                                                                                                                                                | Punkt startu mieszkańca, szkoły i operatora we wspólnym wyglądzie.                                                                                                     |
-| **1. S1 — rezerwacja i wejście** | Jan: Husarska, przyszły wtorek 19–20, 1 godzina, liczba osób w limicie. W „Wybierz termin” wybierz dzień i godzinę. Utwórz rezerwację, pokaż timer, wybierz „Zapłać” w aplikacji i potwierdź płatność z salda. Pokaż animację, a potem bilet. MOSiR: skocz do tego wtorku 18:55. W symulatorze wybierz bramę Husarskiej i podaj PIN z biletu w „Czytnik / PIN”. | Bilet z PIN/QR po płatności, zielony wynik otwarcia i „Otwarcie kodem” (`OPEN_OK`) w pulpicie. Kod obejmuje bramę i zaplecze obiektu.                                  |
-| **2. S2 — brak płatności**       | Ola: wybierz inny przyszły wolny slot, utwórz rezerwację i zamknij płatność w aplikacji bez potwierdzania. MOSiR: „+15 min”. Odśwież rezerwacje i dostępność.                                                                                                                                                                                                   | Status „wygasła”, ponownie wolny slot i brak biletu z aktywnym kodem. Nie czekamy kwadransa na scenie.                                                                 |
-| **3. S3 — pierwszeństwo szkoły** | Zresetuj zegar po S2, żeby zwykła blokada zachowała wymagane 72 h wyprzedzenia. Dyrektor A: Husarska, sobota za tydzień 9–14, powód „dzień otwarty”, podgląd kolizji, zatwierdzenie. Jan: powiadomienie → wybierz przeniesienie na wolny termin albo zwrot.                                                                                                     | Kolizja przed zapisem, zablokowany czas szkoły, unieważnienie starego kodu i rozwiązanie konfliktu przez mieszkańca. W jednym przebiegu wykonaj jedną z dwóch decyzji. |
-| **4. S6 — pięć złych PIN-ów**    | Husarska: wpisz pięć razy kod, który podczas przygotowania potwierdzono jako nieważny; wszystkie próby w ciągu 10 minut czasu demo. Otwórz alerty MOSiR.                                                                                                                                                                                                        | Alert `ALERT_BRUTE_FORCE`, historia prób i blokada PIN-ów na obiekcie; ważny QR nadal działa. Wykonujemy po S1, by nie blokować wcześniejszego wejścia Jana.           |
-| **5. S7 — bateria i reakcja**    | Przełącz na Orlik nr 2 i wyślij raport baterii 18% w symulatorze. W pulpicie rozwiń „Urządzenia i dostęp”. Pokaż alert i zadanie; kliknij „Potwierdź”. Dla urządzenia online wykonaj zdalne otwarcie albo wydaj kod serwisowy; pokaż obsługę zadania.                                                                                                           | Alert `ALERT_BATTERY`, zadanie oraz zapis reakcji dyspozytora. Nie zakładamy otwartego alertu z seeda.                                                                 |
-| **6. Bonus — role**              | Jeśli jest czas: MOSiR zaprasza nowy, nieużywany adres jako dyrektora wybranej szkoły. Skopiuj link, otwórz incognito, ustaw hasło i pokaż dostępny zakres.                                                                                                                                                                                                     | Nowy dyrektor widzi swoją szkołę; nie dostaje uprawnień MOSiR ani dostępu do pozostałych szkół.                                                                        |
-| **7. S4 — tylko plan rozwoju**   | Nie wykonuj rezerwacji cyklicznej: `create_series` nie jest zaimplementowane. Ewentualnie powiedz o planie dla klubów.                                                                                                                                                                                                                                          | Jasna granica MVP; nie przedstawiamy planowanej funkcji jako działającej.                                                                                              |
+Przy ograniczeniu czasu wykonaj pełne S1 i S2; pozostałe punkty skróć, zachowując kolejność.
+MCP jest opcjonalnym dodatkiem na końcu. Zaproszenie dyrektora można pokazać w Q&A według README;
+S4 opowiadamy jako następny krok. Po pokazie zresetuj zegar.
 
-**Narracja bonusu — role:** „MOSiR zaprasza dyrektora linkiem. Po przyjęciu zaproszenia dyrektor widzi wyłącznie przypisaną szkołę”.
+## Pytania jury – ściąga
 
-**Narracja S4 — plan:** „Kolejnym rozszerzeniem będzie rezerwacja sali na semestr z kodem trenera działającym tylko w opłaconych terminach. Tego scenariusza jeszcze nie implementowaliśmy”.
+**1. „Mogę zawołać `pay_reservation` z CARD i mam bilet za darmo?”** W demo tak: to jawnie karta demo, bez pobrania pieniędzy. Przy `demo_payments=false` baza odrzuca CARD i doładowania, a mobilny UI je ukrywa; produkcyjna karta wymaga webhooka bramki → `confirm_payment` z service role, którego klient nie może wywołać (test uprawnień).
 
-Priorytet przy ograniczeniu czasu: pełne S1 i S2. Następnie S3, S6 i S7 w tej kolejności; bonus ról tylko po przećwiczeniu, S4 wyłącznie opisowo. Po demo zresetuj zegar, aby nie zostawić zmienionego czasu kolejnemu prezenterowi.
+**2. „Gdzie klub na semestr, S4?”** Świadomie odłożony. Tabela `reservation_series` i weryfikacja kodu SERIES w zamku działają; brakuje generatora wystąpień w Europe/Warsaw z podglądem kolizji i przepływu zakupu serii.
 
-## Pytania jury
+**3. „Czy dyspozytor otworzy bramę w trakcie lekcji? Skąd dyrektor wie?”** Tylko awaryjnie, z niepustym powodem; zwykła próba daje `LESSON_IN_PROGRESS`. Zdarzenie z powodem trafia na czerwono do panelu szkoły, a także do audit logu.
 
-**Dwie osoby klikają ten sam slot — kto wygrywa?** Baza serializuje rezerwacje blokadą doradczą na obiekt, a constraint EXCLUDE GiST na zakresach czasu wyklucza nakładanie aktywnych wpisów. Druga osoba dostaje „Termin właśnie zajęty”; reguła ma test pgTAP.
+**4. „Co po czterech tygodniach? Skąd system zna plan lekcji?”** `school_timetable` przechowuje reguły tygodniowe; codzienny cron dosuwa blokady na 28 dni. Sprzedaż ma horyzont 21 dni, mobile pokazuje 3 tygodnie, a szkoła ma podgląd reguł; edytora planu jeszcze nie ma.
 
-**Jak działa blokada na 15 minut?** Rezerwacja `PENDING` ma serwerowe `expires_at`. Wygaszamy ją przy operacjach rezerwacji i dostępności oraz cyklicznie przez cron. Konto może mieć najwyżej dwie oczekujące rezerwacje. Timer korzysta z czasu serwera. Po wygaśnięciu termin wraca do puli; kod powstaje dopiero po płatności. RPC `pay_reservation` w aplikacji sprawdza właściciela i wygaśnięcie. Kontrakt przyszłego webhooka `confirm_payment` przewiduje zwrot spóźnionej płatności.
+**5. „Jak gmina oceni pilotaż i cel +50%?”** `/admin/raport` porównuje wykorzystanie godzin operatora z bazą × 1,5, pokazuje też przychód, rezerwacje, otwarcia kodem i incydenty oraz eksport CSV. Wykorzystanie sumy to suma zarezerwowanych / suma udostępnionych godzin; bazowe 30% (cel 45%) to założenie do potwierdzenia z gminą, nie wynik pomiaru.
 
-**Co obejmuje lockout?** Liczymy tylko próby z okna `(app_now() - 10 min, app_now()]`; przyszłe zdarzenia po cofnięciu zegara demo nie blokują. Wszystkie PIN-y czekają, a ważne tokeny QR rezerwacji, serii i kodów serwisowych przechodzą pełną walidację czasu, opłacenia, ścieżki i unieważnienia. Obsługa QR serii w zamku nie oznacza wdrożenia tworzenia serii S4. Odrzucone próby podczas lockoutu mogą go podtrzymać.
+**6. „Dlaczego zwrot idzie na saldo?”** Zwrot płatności z salda wraca na saldo, także po kolizji lub automatycznym zwrocie; karta demo nie pobiera pieniędzy i nie zasila salda przy zwrocie. W produkcji rzeczywisty zwrot na kartę musi wykonać operator płatności — ta integracja jest następnym krokiem.
 
-**Co, jeśli gracz nie odpowie na zmianę planu szkoły?** `expire_pending` automatycznie zwraca pieniądze za nierozwiązaną rezerwację `TO_RESCHEDULE` od chwili jej początku i tworzy powiadomienie. Działa leniwie przy operacjach, przez cron i zegar demo.
+**7. „Jedno konto wykupi wszystkie terminy?”** Najwyżej 5 nadchodzących PENDING/PAID z końcem w przyszłości, w tym 2 nieopłacone; limit jest pod blokadą użytkownika, także dla zakupów na różnych obiektach. Wiele kont nadal może go obejść; następny krok to ograniczenie zwrotu do 24 h przed startem i ochrona przed nadużyciami.
 
-**Jak chronimy plan lekcji?** Nowa blokada wypełnia tylko luki w istniejącym czasie szkoły. Okres już w całości szkolny daje czytelny błąd. `remove_school_block` zdejmuje wszystkie niezakończone części danej blokady dodanej przez szkołę/MOSiR, zachowuje stały plan i nie przywraca przesuniętych rezerwacji ani kodów. Scalanie blokady z lekcjami było błędem AI, poprawionym migracją i testem regresji.
+**8. „Jak zabezpieczona jest komunikacja z zamkiem?”** W MVP sekret urządzenia leży w `device_secrets` z włączonym RLS i bez polityk dostępu dla klientów; sprawdza go baza, a symulator przekazuje przez serwer Next. Docelowo klucz per urządzenie, AES-128 komend i HMAC-SHA256 z nonce oraz znacznikiem czasu przeciw replay — to projekt, bez fizycznej integracji.
 
-**Jak daleko można rezerwować?** Start nowej rezerwacji lub przeniesienia jest ograniczony do 21 dni od czasu serwera; dostępność stosuje ten sam limit. Harmonogram szkoły z seeda obejmuje 4 tygodnie i wymaga odnawiania.
+**9. „Basen za 60 zł/h w całości?”** Tak, to uproszczenie MVP: cały obiekt STAFFED dla najwyżej 6 osób, z ratownikami i kodem do okazania obsłudze, bez samoobsługowej ścieżki zamków. Tory jako osobne zasoby to następny krok; testy sprawdzają cenę, pojemność i brak otwierania innych obiektów kodem basenu.
 
-**Co, jeśli zamek nie ma internetu?** MVP pokazuje alert offline i odmawia zdalnego otwarcia. Fizyczną drogą awaryjną jest klucz i interwencja obsługi. Docelowo zamek dostanie wcześniej kody czasowe do weryfikacji offline; trzeba obsłużyć kolejkę unieważnień i ryzyko opóźnienia ich dostarczenia. Kod serwisowy domyślnie działa 30 minut, ale samo jego wydanie w aplikacji nie zapewnia działania odłączonego fizycznego zamka. Projekt transmisji zakłada klucz per urządzenie, AES-128, HMAC-SHA-256 oraz nonce i znacznik czasu; nie jest to wdrożona integracja sprzętowa MVP.
+**10. „5 vs 40 obiektów?”** Kolizje i lockout serializujemy per obiekt (advisory lock, GiST); limit zakupów dodatkowo per użytkownik, więc nie ma jednej globalnej blokady rezerwacji. Nie mamy pomiaru dla 40 obiektów: plan to wygaszanie w cronie i Realtime zamiast pollingu oraz pomiary API producenta zamków i obciążenia dyspozytorów; ewentualny przelicznik 1 dyspozytor na około 2 obiekty bez automatyki jest założeniem organizacyjnym, nie wynikiem testu, stąd światło, alerty i raport.
 
-**Co zmieni przejście z 5 do 40 obiektów?** Indeksy GiST i blokady per obiekt ograniczają wzajemne oczekiwanie rezerwacji różnych obiektów. Nie mamy jeszcze pomiarów dla 40 obiektów. Sprawdzimy obciążenie i polling, limity API zamków oraz liczbę i obsługę alertów; potrzebne będą priorytety zgłoszeń i organizacja dyżurów, docelowo także automatyka światła. Nie deklarujemy niezmierzonej liczby obiektów na dyspozytora.
+**11. „Po co MCP?”** To dodatek: asystent kupuje jako zalogowany mieszkaniec przez RLS, bez service role, wyłącznie z salda. Wymaga aktualnej wyceny z tej sesji i potwierdzenia dokładnej kwoty; domyślny limit transakcji to 300 zł, ustawiany konfiguracją serwera.
 
-**Czy kod otworzy resztę szkoły?** Kod działa tylko na ścieżce zamków przypisanej do obiektu. Orlik ma osobne wejście (`SELF_SERVICE`), sala może mieć odciętą ścieżkę (`SELF_SERVICE_PATH`). Gdy nie da się oddzielić reszty budynku albo potrzebni są ratownicy, stosujemy `STAFFED`, czyli wejście z obsługą. Wyjście ewakuacyjne pozostaje wolne.
+**12. „Co gdy zamek nie ma połączenia?”** Powstaje alert offline, zdalne otwarcie jest odrzucone; można wydać kod serwisowy (domyślnie 30 min) albo wysłać obsługę z kluczem. Symulator nadal sprawdza kody, ale nie dowodzi działania fizycznego zamka offline; docelowo kody trzeba wgrywać wcześniej i synchronizować unieważnienia.
 
-**Co zrobiło AI i gdzie się pomyliło?** Pomagało tworzyć migracje, RPC, RLS, seed, testy, konfigurację i ekrany. Weryfikowaliśmy je pgTAP, próbami API i przeglądami bezpieczeństwa. Trzy przykłady z dziennika AI: niewłaściwe odebranie `EXECUTE` pozwalało użytkownikowi potwierdzić własną płatność; różne odpowiedzi zamka zdradzały istnienie PIN-u; zaproszenie mogło awansować istniejące konto mieszkańca. Poprawki obejmują jawne uprawnienia funkcji, jednakowe odpowiedzi i limit prób na obiekt oraz nadawanie nowej roli dyrektora wyłącznie kontu utworzonemu linkiem zaproszenia. Każda z tych poprawek wymagała testu lub ponownego przeglądu.
+**13. „Co wygenerowało AI i gdzie się myliło?”** Migracje, RPC, RLS, seed, testy i ekrany; sprawdzaliśmy je testami i próbami całego przepływu. [AI_LOG.md](AI_LOG.md) opisuje też błędy znalezione zewnętrzną oceną i nocnym przeglądem bezpieczeństwa: puste potwierdzenia Expo Web, brak przełącznika płatności demo, wyścig limitu i retencję zależną od zegara demo.
 
-Podstawa do przygotowania odpowiedzi: [kontekst i scenariusze projektu](../CLAUDE.md), [decyzje projektowe](DECISIONS.md), [dziennik pracy AI](AI_LOG.md).
+**Dwie osoby na jeden slot?** Blokada per obiekt serializuje operacje, a EXCLUDE GiST na zakresach wyklucza nakładanie aktywnych wpisów. Przegrany dostaje „Termin właśnie zajęty”; PENDING blokuje slot na 15 min i nie ma kodu przed płatnością.
+
+**Czy lockout odcina gracza?** Wszystkie PIN-y czekają, ale ważny QR BOOKING/SERIES/SERVICE przechodzi pełną walidację czasu, opłacenia, ścieżki i unieważnienia. Liczymy próby wyłącznie z ostatnich 10 min do `app_now()`; próby odrzucone w lockoucie mogą go podtrzymać, przyszłe zdarzenia po cofnięciu zegara nie blokują.
+
+**Jak działa retencja?** Dzienny cron anonimizuje zdarzenia po 12 mies. i usuwa przeczytane powiadomienia po 90 dniach; audit log po 24 mies. usuwa tylko wywołanie systemowe bez użytkownika. Wiek liczymy od prawdziwego `recorded_at` i `now()`, więc zegar demo nie przyspiesza usuwania śladów; każde uruchomienie zapisuje wynik w audit logu.
+
+Podstawa odpowiedzi: [CLAUDE.md](../CLAUDE.md), [decyzje projektowe](DECISIONS.md), [dziennik AI](AI_LOG.md).
