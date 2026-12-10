@@ -9,6 +9,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { formatPln, parsePgTimestamp } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
+import { useDemoPayments } from '@/lib/useDemoPayments';
 
 const labels = { TOP_UP: 'Doładowanie', PAYMENT: 'Płatność', REFUND: 'Zwrot' } as const;
 const dateFormat = new Intl.DateTimeFormat('pl-PL', {
@@ -32,6 +33,7 @@ function fetchHistory(userId: string) {
 export default function WalletScreen() {
   const { user } = useAuth();
   const reducedMotion = useReducedMotion();
+  const demoPayments = useDemoPayments();
   const [balance, setBalance] = useState<number | null>(null);
   const [history, setHistory] = useState<Awaited<ReturnType<typeof fetchHistory>>['data']>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -68,7 +70,7 @@ export default function WalletScreen() {
   const parsed = Number(amount.trim().replace(',', '.'));
   const valid = /^\d+(?:[.,]\d{1,2})?$/.test(amount.trim()) && parsed >= 10 && parsed <= 2000;
   async function topUp() {
-    if (!valid || submittingRef.current) return;
+    if (!demoPayments.enabled || !valid || submittingRef.current) return;
     submittingRef.current = true;
     setSubmitting(true);
     setError('');
@@ -100,7 +102,7 @@ export default function WalletScreen() {
         <Text accessibilityLiveRegion="polite" style={styles.balance}>
           {balance === null ? '—' : formatPln(balance)}
         </Text>
-        {!open && (
+        {demoPayments.enabled && !open && (
           <Button
             title="Doładuj"
             variant="secondary"
@@ -120,7 +122,8 @@ export default function WalletScreen() {
           <Banner message={`✓  ${success}`} tone="success" />
         </Animated.View>
       )}
-      {open && (
+      {demoPayments.error && <Banner message={demoPayments.error} tone="danger" />}
+      {demoPayments.enabled && open && (
         <Card>
           <Text accessibilityRole="header" style={styles.heading}>
             Doładowanie

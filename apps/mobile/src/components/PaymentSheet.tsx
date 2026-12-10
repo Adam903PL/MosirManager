@@ -20,6 +20,7 @@ import { Button } from '@/components/ui';
 import { MonoFont, Radius, Spacing } from '@/constants/theme';
 import { formatCountdownMmSs, formatPln } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
+import { useDemoPayments } from '@/lib/useDemoPayments';
 
 type PaymentSource = 'WALLET' | 'CARD';
 
@@ -145,6 +146,7 @@ export function PaymentSheet({
   onPaid,
 }: Props) {
   const reducedMotion = useReducedMotion();
+  const demoPayments = useDemoPayments();
   const insets = useSafeAreaInsets();
   const [state, setState] = useState<PaymentState>({ phase: 'ready' });
   const amount = formatPln(amountPln);
@@ -153,7 +155,10 @@ export function PaymentSheet({
   const [balanceError, setBalanceError] = useState<string | null>(null);
   const [selection, setSelection] = useState<PaymentSource | null>(null);
   const sufficient = balance !== null && balance >= amountPln;
-  const source = selection ?? (sufficient ? 'WALLET' : null);
+  const source =
+    selection === 'CARD' && !demoPayments.enabled
+      ? null
+      : (selection ?? (sufficient ? 'WALLET' : null));
   const [paidSource, setPaidSource] = useState<PaymentSource | null>(null);
   const submitting = useRef(false);
   const mounted = useRef(false);
@@ -310,20 +315,24 @@ export function PaymentSheet({
                       Nie udało się pobrać salda: {balanceError}
                     </Text>
                   )}
-                  <Button
-                    title="Karta demo"
-                    accessibilityRole="radio"
-                    aria-checked={source === 'CARD' && !balanceLoading}
-                    variant={source === 'CARD' && !balanceLoading ? 'primary' : 'secondary'}
-                    disabled={balanceLoading}
-                    onPress={() => setSelection('CARD')}
-                  />
+                  {demoPayments.enabled && (
+                    <Button
+                      title="Karta demo"
+                      accessibilityRole="radio"
+                      aria-checked={source === 'CARD' && !balanceLoading}
+                      variant={source === 'CARD' && !balanceLoading ? 'primary' : 'secondary'}
+                      disabled={balanceLoading}
+                      onPress={() => setSelection('CARD')}
+                    />
+                  )}
                   {balance !== null && !sufficient && (
                     <>
                       <Text style={styles.label}>
                         Do zapłaty z salda brakuje {formatPln(amountPln - balance)}.
                       </Text>
-                      <Button title="Doładuj" variant="secondary" onPress={onTopUp} />
+                      {demoPayments.enabled && (
+                        <Button title="Doładuj" variant="secondary" onPress={onTopUp} />
+                      )}
                     </>
                   )}
                 </View>
@@ -353,7 +362,14 @@ export function PaymentSheet({
                 </View>
               )}
             </View>
-            <Text style={styles.demo}>Płatność demonstracyjna – bez prawdziwej bramki</Text>
+            {demoPayments.enabled && (
+              <Text style={styles.demo}>Płatność demonstracyjna – bez prawdziwej bramki</Text>
+            )}
+            {demoPayments.error && (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {demoPayments.error}
+              </Text>
+            )}
             {message && (
               <Text accessibilityRole="alert" style={styles.error}>
                 {message}

@@ -6,10 +6,12 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { Radius, Spacing } from '@/constants/theme';
 import { formatPln } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
+import { useDemoPayments } from '@/lib/useDemoPayments';
 
 /** Saldo na widoku głównym: aktualna kwota i szybkie przejście do doładowania. */
 export function WalletCard() {
   const router = useRouter();
+  const demoPayments = useDemoPayments();
   const [balance, setBalance] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const generation = useRef(0);
@@ -42,7 +44,7 @@ export function WalletCard() {
       ? `Saldo niedostępne: ${error}. Dotknij, aby otworzyć saldo`
       : balance === null
         ? 'Wczytywanie salda'
-        : `Twoje saldo: ${formatPln(balance)}. Otwórz saldo i doładuj`;
+        : `Twoje saldo: ${formatPln(balance)}. Otwórz saldo${demoPayments.enabled ? ' i doładuj' : ''}`;
 
   return (
     <Pressable
@@ -62,7 +64,7 @@ export function WalletCard() {
         )}
       </View>
       <View style={styles.topUp}>
-        <Text style={styles.topUpText}>+ Doładuj</Text>
+        <Text style={styles.topUpText}>{demoPayments.enabled ? '+ Doładuj' : 'Historia'}</Text>
       </View>
     </Pressable>
   );
