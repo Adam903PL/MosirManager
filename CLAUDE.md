@@ -98,6 +98,7 @@ Dodatkowo w web: publiczny landing `/` i **Symulator urządzeń** `/simulator`. 
 - **Logika biznesowa w Postgresie jako funkcje RPC** – jedno źródło logiki dla web i mobile.
 - **Next route handlers** z service role tylko tam, gdzie potrzebny sekret: zaproszenia adminów, symulator urządzeń (sekrety zamków). Webhook prawdziwej bramki płatności (`confirm_payment`) to następny krok.
 - Brak Edge Functions (trzeci runtime bez zysku).
+- **Asystent MCP** (`apps/mcp`, oficjalny `@modelcontextprotocol/sdk`, stdio): działa jako zalogowany mieszkaniec (anon key + sesja, RLS, nigdy service role) i woła te same RPC co mobile. Narzędzia: obiekty, wolne terminy, saldo, wycena, `book_and_pay` (wymaga wyceny z tej sesji ≤ 5 min i `confirm_amount_pln` równej cenie, limit jednej transakcji `MOSIR_MCP_MAX_PLN` = 300 zł, po błędzie płatności anuluje rezerwację), moje rezerwacje, anulowanie (zwrot na saldo). Instrukcja: `apps/mcp/README.md`.
 
 ### Struktura repo
 
@@ -105,7 +106,8 @@ Dodatkowo w web: publiczny landing `/` i **Symulator urządzeń** `/simulator`. 
 MosirManager/
 ├─ apps/
 │  ├─ web/            # Next.js: /, /admin, /school, /simulator, /login, /invite/accept
-│  └─ mobile/         # Expo: panel użytkownika
+│  ├─ mobile/         # Expo: panel użytkownika
+│  └─ mcp/            # asystent MCP (stdio): rezerwacja i płatność z salda w imieniu mieszkańca
 ├─ packages/
 │  └─ shared/         # typy z `supabase gen types`, zod, enumy statusów, cennik, helpery czasu (Europe/Warsaw)
 ├─ supabase/
@@ -367,7 +369,8 @@ OAuth Google/Apple (następny krok), integracja z ESOK i kołowrotami basenu, Ap
 4. **S6** Symulator: 5 złych PIN-ów → alert w pulpicie MOSiR.
 5. **S7** Orlik nr 2, bateria 18% → alert + zadanie serwisu → MOSiR zdalnie otwiera / wydaje kod serwisowy.
 6. **Bonus: role** – MOSiR zaprasza nowego dyrektora → link → incognito → dyrektor widzi tylko swoją szkołę.
-7. (stretch) **S4** seria klubu.
+7. **Bonus: asystent MCP** – w Claude: „Zarezerwuj mi Orlik Husarska we wtorek 19–20 dla 10 osób i zapłać z salda” → wycena → potwierdzenie kwoty → bilet z PIN-em; rezerwacja i obciążenie salda widoczne w aplikacji i w panelu MOSiR.
+8. (stretch) **S4** seria klubu.
 
 ---
 
@@ -441,6 +444,7 @@ Podział na 3 strumienie po skończeniu migracji: **DB** (RPC, RLS, testy) · **
 - Audyt DB: limit startu 21 dni ogranicza sprzedaż do pokrytego harmonogramem okresu; nierozwiązane kolizje są automatycznie zwracane w chwili początku. Nowa blokada szkoły wypełnia tylko luki w czasie szkoły (nie scala), więc jej zdjęcie nie usuwa planu lekcji; stałego planu nie da się zdjąć przez RPC. Zdjęcie nie odtwarza przesuniętych rezerwacji.
 - Płatność tylko w aplikacji mobilnej: bez strony bramki w web, płatność symulowana z animacją przez RPC `pay_reservation` (organizator). `confirm_payment` zostaje jako kontrakt webhooka prawdziwej bramki (service_role). Następny krok: saldo konta i asystent MCP kupujący z salda.
 - Saldo jako księga operacji (tylko dopisywanie, saldo = suma), nie kolumna w profilu: pełna historia dla audytu i brak wyścigów przy zwrotach; blokada advisory per użytkownik przy wpłacie i płatności.
+- Asystent MCP kupuje wyłącznie z salda i jako użytkownik (bez uprawnień serwera); zgoda = podanie kwoty z wyceny, twardy limit kwoty w serwerze MCP, a saldo i RLS pilnuje baza.
 - _(dopisuj kolejne decyzje tutaj)_
 
 ---
