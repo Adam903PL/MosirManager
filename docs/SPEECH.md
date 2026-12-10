@@ -44,7 +44,7 @@ Kod działa od dziesięciu minut przed grą do jej końca i tylko na ścieżce w
 
 ### Rola AI
 
-AI pomagało tworzyć szkielet projektu, migracje, funkcje bazy, testy i ekrany. Wyniki sprawdzaliśmy testami pgTAP, próbami API oraz przeglądami bezpieczeństwa. Test wykrył możliwość samodzielnego potwierdzenia płatności przez użytkownika. Przeglądy znalazły komunikaty zdradzające istnienie PIN-u oraz zaproszenia mogące nadać rolę dyrektora wcześniej zarejestrowanemu kontu mieszkańca. Poprawiliśmy uprawnienia, odpowiedzi zamka i zasady zaproszeń, dodając testy regresji.
+AI pomagało tworzyć szkielet projektu, migracje, funkcje bazy, testy i ekrany. Wyniki sprawdzaliśmy testami pgTAP, próbami API oraz przeglądami bezpieczeństwa. Test wykrył możliwość samodzielnego potwierdzenia płatności przez użytkownika. Przeglądy znalazły komunikaty zdradzające istnienie PIN-u oraz zaproszenia mogące nadać rolę dyrektora wcześniej zarejestrowanemu kontu mieszkańca. Najciekawsza pomyłka: testy zaproszeń przechodziły, bo AI założyło w teście, jak działa logowanie Supabase. Dopiero próba na prawdziwym systemie logowania pokazała, że zaproszony dyrektor dostaje zwykłe konto. Poprawiliśmy uprawnienia, odpowiedzi zamka i zasady zaproszeń, dodając testy regresji.
 
 ### Następny krok
 
