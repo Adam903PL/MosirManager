@@ -60,13 +60,15 @@ EXCLUDE USING gist (facility_id WITH =, period WITH &&)
   to ograniczenie MVP. Następny krok: OAuth, limity żądań i CAPTCHA przy podejrzanej aktywności.
 - Timer w aplikacji liczy się z `expires_at` i `server_now` z serwera, nie z zegara telefonu.
 - Płatność jest dostępna tylko w aplikacji mobilnej: „Zapłać” → animacja płatności symulowanej →
-  RPC `pay_reservation(p_payment_id)` → bilet. Web nie udostępnia bramki ani endpointu potwierdzania płatności.
+  RPC `pay_reservation(p_payment_id, p_source)` → bilet (`CARD` albo `WALLET`). Web nie udostępnia bramki ani endpointu potwierdzania płatności.
 - `pay_reservation` sprawdza właściciela, blokadę konta i termin płatności; opłaca tylko własną rezerwację.
   Próba po wygaśnięciu nie wydaje kodu. `confirm_payment` pozostaje kontraktem webhooka przyszłej prawdziwej bramki:
   jej potwierdzenie po czasie daje automatyczny zwrot (`REFUNDED`), bez kodu.
-- Następny krok: saldo konta (np. doładowanie 1000 zł) i płatności z salda oraz asystent MCP kupujący
-  z salda w granicach uprawnień użytkownika. Saldo wymaga księgi wpłat, obciążeń i zwrotów, limitów wydatków
-  i audytu działań asystenta; nie jest częścią MVP.
+- **Saldo jest księgą**, a nie edytowalną kolumną profilu: suma `wallet_transactions` (`TOP_UP`, `PAYMENT`, `REFUND`). Zapis wyłącznie przez RPC; mieszkaniec czyta własne operacje, MOSiR wszystkie. `list_wallets()` jest dostępne tylko super adminowi.
+- `top_up_wallet` przyjmuje **10–2000 zł**; saldo po doładowaniu nie może przekroczyć **5000 zł**. Seed daje Janowi 1000 zł. Doładowanie i karta są symulowane, bez bramki i bez danych kart.
+- `pay_reservation` obciąża saldo i opłaca rezerwację w jednej transakcji; brak środków odrzuca płatność. Prefiks `provider_tx_id` rozróżnia `wallet-` i `card-`; panel MOSiR pokazuje „Saldo” / „Karta demo”.
+- **Zwrot zapewnia trigger** przy przejściu płatności z salda w `REFUNDED`: anulowanie, rezygnacja po kolizji i automatyczny zwrot dopisują `REFUND` do księgi. Unikalność zwrotu dla płatności zapobiega podwójnemu uznaniu salda; karta demo nie zasila portfela. Limit 5000 zł dotyczy doładowań i nie blokuje należnego zwrotu.
+- Asystent MCP jest rozwijany osobno i korzysta z tych samych reguł rezerwacji i płatności z salda, w granicach uprawnień użytkownika.
 
 - Cena: za obiekt za godzinę, nie za osobę. Organizator odpowiada za grupę.
 

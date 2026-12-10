@@ -15,7 +15,11 @@ type Reservation = {
   people_count: number | null;
   facility: { name: string } | null;
   organizer: { display_name: string | null } | null;
-  payments: { amount_pln: number; status: Database['public']['Enums']['payment_status'] }[];
+  payments: {
+    amount_pln: number;
+    status: Database['public']['Enums']['payment_status'];
+    provider_tx_id: string | null;
+  }[];
 };
 const labels: Record<Status, string> = {
   ACTIVE: 'Aktywna',
@@ -43,7 +47,7 @@ export function Reservations() {
     let query = supabase
       .from('calendar_entries')
       .select(
-        'id, period, status, people_count, facility:facilities(name), organizer:profiles!calendar_entries_organizer_id_fkey(display_name), payments(amount_pln, status)',
+        'id, period, status, people_count, facility:facilities(name), organizer:profiles!calendar_entries_organizer_id_fkey(display_name), payments(amount_pln, status, provider_tx_id)',
         { count: 'exact' },
       )
       .eq('kind', 'RESERVATION')
@@ -198,6 +202,11 @@ export function Reservations() {
                               : payment.status === 'EXPIRED'
                                 ? 'Wygasła'
                                 : 'Oczekuje'}
+                          {payment.provider_tx_id?.startsWith('wallet-')
+                            ? ' · Saldo'
+                            : payment.provider_tx_id?.startsWith('card-')
+                              ? ' · Karta demo'
+                              : ''}
                         </p>
                       ))}
                     </td>

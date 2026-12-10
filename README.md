@@ -1,18 +1,19 @@
 # MosirManager
 
 System, przez który MOSiR Lublin po lekcjach udostępnia mieszkańcom szkolne obiekty sportowe (Orliki, sale, basen).
-Mieszkaniec rezerwuje cały obiekt na godzinę, płaci (mock), dostaje kod PIN/QR i wchodzi bez recepcji przez symulowane zamki.
+Mieszkaniec rezerwuje cały obiekt na godzinę, płaci z salda lub kartą demo (mock), dostaje kod PIN/QR i wchodzi bez recepcji przez symulowane zamki.
+Saldo można doładować kwotą 10–2000 zł (maksymalne saldo po doładowaniu: 5000 zł); anulowanie opłaconej z salda rezerwacji zwraca środki na saldo.
 Szkoła zarządza swoim czasem, MOSiR jest operatorem i dyspozytorem.
 
 Projekt na hackathon „Sport po dzwonku” (MOSiR Lublin × Techni Schools, 10–11.12.2026).
 
 ## Panele i adresy
 
-| Panel      | Dla kogo i do czego                                                                         | Uruchomienie / adres                                                  |
-| ---------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Użytkownik | Mieszkaniec rezerwuje cały obiekt, płaci i otrzymuje bilet z PIN/QR.                        | `pnpm dev:mobile`, potem zeskanuj QR terminala w Expo Go.             |
-| Szkoła     | Dyrektor widzi kalendarz swoich obiektów i dodaje blokady z podglądem kolizji.              | [Panel szkoły](https://web-production-bde6afe4.up.railway.app/school) |
-| MOSiR      | Dyspozytor obserwuje urządzenia, alerty i zdarzenia; otwiera zamki i wydaje kody serwisowe. | [Panel MOSiR](https://web-production-bde6afe4.up.railway.app/admin)   |
+| Panel      | Dla kogo i do czego                                                                       | Uruchomienie / adres                                                  |
+| ---------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Użytkownik | Mieszkaniec rezerwuje cały obiekt, płaci i otrzymuje bilet z PIN/QR.                      | `pnpm dev:mobile`, potem zeskanuj QR terminala w Expo Go.             |
+| Szkoła     | Dyrektor widzi kalendarz swoich obiektów i dodaje blokady z podglądem kolizji.            | [Panel szkoły](https://web-production-bde6afe4.up.railway.app/school) |
+| MOSiR      | Dyspozytor obserwuje urządzenia, alerty, zdarzenia i salda mieszkańców; obsługuje dostęp. | [Panel MOSiR](https://web-production-bde6afe4.up.railway.app/admin)   |
 
 Web: [logowanie](https://web-production-bde6afe4.up.railway.app/login) oraz
 [symulator urządzeń](https://web-production-bde6afe4.up.railway.app/simulator).
@@ -20,7 +21,7 @@ Publiczny [landing `/`](https://web-production-bde6afe4.up.railway.app/) przedst
 Web i mobile mają wspólny jasny motyw oraz modele izometryczne według [makiety UI](docs/design/makieta-ui.html);
 tokeny kolorów i dane modeli są współdzielone w `@mosir/shared`.
 Po zalogowaniu dyrektor trafia do `/school`, MOSiR do `/admin`, a mieszkaniec do `/rezerwacje` z informacją o aplikacji mobilnej.
-Rezerwacja i płatność odbywają się w aplikacji mobilnej. „Zapłać” uruchamia animację płatności symulowanej
+Rezerwacja i płatność odbywają się w aplikacji mobilnej. „Zapłać” pozwala wybrać saldo lub kartę demo i uruchamia animację płatności symulowanej
 i RPC `pay_reservation`, po którym aplikacja pokazuje bilet; bez otwierania bramki w przeglądarce.
 
 ## Architektura
@@ -143,6 +144,12 @@ unieważnionych kodów ani blokad. Daty w seedzie zależą od dnia jego uruchomi
 5. **MOSiR, web `/admin`:** w logu zdarzeń zobaczysz **„Otwarcie kodem”** (`OPEN_OK`) po odświeżeniu pulpitu
    (polling co 3 sekundy). Kod działa od 10 minut przed startem do końca rezerwacji,
    wyłącznie na ścieżce tego obiektu.
+
+### Saldo – płatność i zwrot
+
+1. Na świeżym seedzie Jan (`jan@demo.pl`) ma **1000 zł**. MOSiR otwiera `/admin` → **„Salda mieszkańców”**: e-mail, nazwa, saldo i czas ostatniej operacji w Europe/Warsaw.
+2. Jan rezerwuje przyszłą wolną godzinę Husarskiej za 80 zł i wybiera płatność **z salda**. Po opłaceniu ma bilet z PIN/QR, a saldo wynosi **920 zł**. MOSiR widzi źródło **„Saldo”** w `/admin/reservations` (dla karty: **„Karta demo”**).
+3. MOSiR w `/admin/reservations` anuluje tę rezerwację i potwierdza zwrot. Kod traci ważność; po odświeżeniu `/admin` saldo Jana znów wynosi **1000 zł**. W bazie zwrot dopisuje operację do księgi, zamiast usuwać obciążenie.
 
 ### S2 – porzucona płatność i zwolnienie terminu
 
