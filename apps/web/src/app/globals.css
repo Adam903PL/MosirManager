@@ -248,3 +248,17 @@
     scroll-behavior: auto !important;
   }
 }
+
+@media print {
+  @page { size: landscape; margin: 12mm; }
+  body { background: white; color: black; }
+  .deskhead, .report-controls { display: none !important; }
+  main { max-width: none !important; padding: 0 !important; }
+  .pilot-report { border: 0; padding: 0; }
+  .report-table { overflow: visible; border: 0; }
+  .report-table table { width: 100%; font-size: 9pt; }
+  .report-table th, .report-table td { padding: 5pt; white-space: normal; }
+  .report-table thead { display: table-header-group; }
+  .report-table tfoot { display: table-row-group; }
+  .report-table tr { break-inside: avoid; }
+}

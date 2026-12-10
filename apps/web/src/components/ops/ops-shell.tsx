@@ -19,7 +19,10 @@ export function OpsShell({
           <h1 className="text-3xl font-bold sm:text-4xl">{title}</h1>
           <p className="text-sm text-muted-foreground">{subtitle}</p>
         </div>
-        <nav aria-label="Narzędzia MOSiR" className="flex flex-wrap gap-4 text-sm font-medium">
+        <nav
+          aria-label="Narzędzia MOSiR"
+          className="flex flex-wrap gap-4 text-sm font-medium print:hidden"
+        >
           <Link
             href="/admin"
             className="rounded-lg border border-border bg-card px-3 py-2 transition-colors hover:bg-accent hover:text-accent-foreground"
@@ -37,6 +40,12 @@ export function OpsShell({
             className="rounded-lg border border-border bg-card px-3 py-2 transition-colors hover:bg-accent hover:text-accent-foreground"
           >
             Rezerwacje
+          </Link>
+          <Link href="/admin/raport" className="ops-button">
+            Raport pilotażu
+          </Link>
+          <Link href="/admin/salda" className="ops-button">
+            Salda mieszkańców
           </Link>
           <Link
             href="/simulator"
