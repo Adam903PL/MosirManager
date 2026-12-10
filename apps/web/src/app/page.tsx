@@ -7,7 +7,7 @@ import styles from './landing.module.css';
 export const metadata: Metadata = {
   title: 'Sport po dzwonku. | MosirManager',
   description:
-    'Szkolne Orliki, sale i basen po lekcjach dla mieszkańców Lublina. Poznaj MosirManager: rezerwacja, płatność i wejście kodem PIN lub QR.',
+    'Szkolne Orliki, sale i basen po lekcjach dla mieszkańców Lublina. Poznaj MosirManager: rezerwacja i płatność w aplikacji mobilnej, wejście kodem PIN lub QR.',
 };
 
 const facilities = [
@@ -193,8 +193,8 @@ export default function Home() {
               Twoja godzina.
             </h3>
             <p>
-              W aplikacji wybierz Orlik, salę lub basen i wolny termin. Rezerwujesz cały obiekt na
-              1–3 godziny dla swojej ekipy.
+              W aplikacji mobilnej wybierz Orlik, salę lub basen i wolny termin. Rezerwujesz cały
+              obiekt na 1–3 godziny dla swojej ekipy.
             </p>
             <div className={styles.slotExample} aria-label="Przykładowa godzina">
               <span>Wtorek</span>
@@ -212,8 +212,8 @@ export default function Home() {
               na decyzję.
             </h3>
             <p>
-              Termin trzymamy przez 15 minut. Płacisz za obiekt za godzinę, niezależnie od liczby
-              osób. Bez płatności termin wraca do puli.
+              Termin trzymamy przez 15 minut. Płacisz w aplikacji mobilnej za obiekt za godzinę,
+              niezależnie od liczby osób. Bez płatności termin wraca do puli.
             </p>
             <div className={styles.timerExample}>
               <strong>15:00</strong>
@@ -345,8 +345,8 @@ export default function Home() {
             <em>szkolne obiekty.</em>
           </h2>
           <p>
-            Przejdź przez rezerwację w aplikacji mieszkańca w Expo Go. Otwórz bramę w symulatorze i
-            zobacz zdarzenie w panelu MOSiR.
+            Zarezerwuj i zapłać w aplikacji mobilnej mieszkańca w Expo Go. Otwórz bramę w
+            symulatorze i zobacz zdarzenie w panelu MOSiR.
           </p>
           <div className={styles.actions}>
             <Link href="/login" className={styles.accentButton}>

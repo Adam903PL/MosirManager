@@ -5,7 +5,7 @@ import { supabaseUrl } from './env';
 
 /**
  * Klient z kluczem service role – omija RLS. Używać WYŁĄCZNIE w route handlerach,
- * które same sprawdzają uprawnienia (mock płatności, zaproszenia adminów, symulator).
+ * które same sprawdzają uprawnienia (zaproszenia adminów, symulator).
  */
 export function createAdminClient() {
   const serviceRoleKey = requireEnv(
