@@ -5,7 +5,9 @@ co robimy, gdy technologia zawodzi, i z czego świadomie zrezygnowaliśmy.
 Testy pgTAP sprawdzają kolizje, wygasanie, płatności, okna kodów, lockout, blokady szkoły,
 uprawnienia, zaproszenia i obsługę urządzeń. Timer UI sprawdzamy osobno w aplikacji;
 pgTAP nie sprawdza działania harmonogramu crona ani fizycznego wyjścia ewakuacyjnego.
-Projekty integracji sprzętowej i retencji opisane poniżej pozostają następnymi krokami.
+Po migracjach audytu: **151 testów pgTAP zielonych, CI na GitHubie zielone**; próba S1, S2, S3, S6 i S7
+na Supabase Cloud: **30/30 kroków przez API i web**. Projekty integracji sprzętowej i retencji
+opisane poniżej pozostają następnymi krokami.
 
 ---
 
@@ -30,17 +32,21 @@ EXCLUDE USING gist (facility_id WITH =, period WITH &&)
 - **72 godziny wyprzedzenia** dla zwykłej blokady (gracz ma czas się przenieść), **awaryjna** działa od razu
   (awaria, ewakuacja). Blokada nigdy nie sięga w przeszłość – zakończonych rezerwacji nie przestawiamy.
 - **Gra przerwana blokadą awaryjną** trafia do wyboru przeniesienia albo pełnego zwrotu.
-  Następny krok po audycie: automatyczny zwrot nierozwiązanej rezerwacji `TO_RESCHEDULE`
-  po osiągnięciu pierwotnego początku. Zwrot proporcjonalny również pozostaje planem.
+  Nierozwiązana rezerwacja `TO_RESCHEDULE` w chwili swojego początku podlega automatycznemu pełnemu
+  zwrotowi i powiadomieniu przez `expire_pending` (leniwe wywołania, cron i zegar demo).
+  Zwrot proporcjonalny pozostaje planem.
 - **Gracz rozwiązuje konflikt sam** (`resolve_conflict`): nowy wolny termin tej samej długości (nowy kod) albo zwrot.
 - **MOSiR** (super admin) może dodać blokadę serwisową/turniejową, ale **nie w czasie szkoły**.
 - Okno operatora (`operator_hours`) to godziny, w których MOSiR w ogóle sprzedaje obiekt (seed: pn–pt 16–22, weekend 8–22).
-- **Czas szkoły to dziś wpisy wygenerowane na 4 tygodnie.** Następny krok po audycie:
-  horyzont rezerwacji maksymalnie 21 dni naprzód, żeby sprzedaż pozostawała w przygotowanym kalendarzu;
-  kalendarz trzeba odnawiać. Docelowo czas szkoły będzie regułą tygodniową, niezależną od daty seeda.
-- Następne kroki po audycie: scalanie nowej blokady z nakładającym czasem szkoły oraz RPC
-  `remove_school_block` dla uprawnionego administratora. Usunięcie nie powinno przywracać automatycznie
-  wypartych rezerwacji ani kodów. Tych zmian nie było jeszcze w migracjach po synchronizacji repo.
+- **Czas szkoły to wpisy wygenerowane na 4 tygodnie.** Baza ogranicza start nowych rezerwacji,
+  przeniesień i oferowanej dostępności do 21 dni od `app_now()` (włącznie). Kalendarz trzeba odnawiać;
+  docelowo czas szkoły będzie regułą tygodniową, niezależną od daty seeda.
+- **Nowa blokada szkoły wypełnia tylko luki** w istniejącym czasie szkoły, zachowując wcześniejsze wpisy.
+  Okres w całości szkolny daje błąd „W tym czasie obiekt już należy do szkoły.”. Scalanie było błędem AI
+  poprawionym w migracji `20261210223000_school_block_pieces.sql` (zob. [AI_LOG.md](AI_LOG.md)).
+- `remove_school_block` pozwala uprawnionemu administratorowi zdjąć wszystkie niezakończone części
+  jednej blokady dodanej przez szkołę/MOSiR. Stałego planu lekcji nie zdejmie. Zdjęcie blokady
+  nie przywraca wypartych rezerwacji ani ich kodów.
 
 ## 2. Rezerwacja i blokada 15 minut
 
@@ -72,14 +78,15 @@ EXCLUDE USING gist (facility_id WITH =, period WITH &&)
 ### Ochrona przed zgadywaniem (S6)
 
 - Każdy nieważny kod → ten sam komunikat „Nieprawidłowy kod.” – zamek nie zdradza, czy PIN istnieje.
-- **5 błędnych prób na obiekcie w 10 min → alert `ALERT_BRUTE_FORCE` u dyspozytora + lockout całego obiektu.**
+- **5 błędnych prób na obiekcie w 10 min → alert `ALERT_BRUTE_FORCE` u dyspozytora + lockout PIN-ów na całym obiekcie.**
   Licznik jest per obiekt (nie per drzwi) i serializowany blokadą doradczą (brak wyścigu przy równoległych próbach).
-- Obecnie w lockoucie działa tylko **ważny token QR kodu serwisowego**; PIN serwisowy jest blokowany.
-  Token ma 192 bity, więc wyjątek nie pozwala zgadywać sześciocyfrowych PIN-ów bez limitu.
-- Następne kroki po audycie: liczyć wyłącznie przeszłe próby w oknie 10 minut (po cofnięciu zegara
-  przyszłe zdarzenia nie mogą blokować obiektu) oraz przepuszczać także **ważny QR opłaconej rezerwacji**.
-  Dzięki temu płacący gracz wejdzie z QR, a PIN poczeka na koniec okna; kolejne błędne próby mogą je przedłużyć.
-  Poprawek nie było jeszcze w migracjach po synchronizacji repo.
+- Licznik uwzględnia wyłącznie zdarzenia w oknie `(app_now() - 10 min, app_now()]`.
+  Przyszłe zdarzenia po cofnięciu zegara demo nie blokują obiektu.
+- Podczas lockoutu działa **ważny token QR rezerwacji, serii lub kodu serwisowego**
+  (`BOOKING` / `SERIES` / `SERVICE`), po pełnej walidacji opłacenia, czasu, ścieżki i unieważnienia.
+  Obsługa tokenu serii nie oznacza wdrożenia `create_series` — S4 pozostaje planem.
+- Token QR ma 192 bity; wszystkie sześciocyfrowe PIN-y, także serwisowe, czekają na koniec lockoutu.
+  Odrzucone próby podczas lockoutu nadal liczą się do limitu i mogą go podtrzymać.
 
 ## 4. Co gdy technologia zawodzi
 

@@ -2,7 +2,9 @@
 
 Materiał dla osoby prezentującej i operatora demo na hackathonie „Sport po dzwonku”. Na narrację przeznaczamy około 5 minut; czas klikania i oczekiwania na odświeżenie ekranów należy doliczyć. Nagłówków, instrukcji operatora i odpowiedzi dla jury nie czytamy w głównej prezentacji. Przed wystąpieniem robimy próbę ze stoperem.
 
-Próba scenariuszy S1, S2, S3, S6 i S7 na Supabase Cloud: **28/28 kroków przez API i web**.
+Próba scenariuszy S1, S2, S3, S6 i S7 na Supabase Cloud: **30/30 kroków przez API i web po migracjach audytu**.
+**151 testów pgTAP zielonych; CI na GitHubie zielone**.
+Próbę API/web odtwarza `pnpm rehearsal` (`scripts/rehearsal.mjs`), z konfiguracją mobile i działającym web.
 Ten wynik nie zastępuje próby na fizycznym telefonie z Expo Go ani testu prawdziwych zamków i płatności.
 
 ## Tekst do powiedzenia
@@ -29,11 +31,11 @@ Ola wybiera termin, ale nie płaci; przesuwamy zegar o piętnaście minut. Rezer
 
 ### Demo — S3: szkoła zmienia plan
 
-Dyrektor dodaje dzień otwarty w sobotę od dziewiątej do czternastej i przed zatwierdzeniem widzi kolizje. Jan dostaje powiadomienie, jego stary kod traci ważność, a on wybiera przeniesienie rezerwacji albo zwrot.
+Dyrektor dodaje dzień otwarty w sobotę od dziewiątej do czternastej i przed zatwierdzeniem widzi kolizje. Jan dostaje powiadomienie, jego stary kod traci ważność, a on wybiera przeniesienie rezerwacji albo zwrot. Jeśli nie zdecyduje przed początkiem rezerwacji, system automatycznie zwróci pieniądze i wyśle powiadomienie.
 
 ### Demo — S6: próby zgadywania kodu
 
-Wpisujemy pięć błędnych PIN-ów w symulatorze. MOSiR dostaje alert, a blokada prób obejmuje cały obiekt, więc zmiana drzwi nie omija zabezpieczenia.
+Wpisujemy pięć błędnych PIN-ów w symulatorze. MOSiR dostaje alert, a blokada prób obejmuje cały obiekt, więc zmiana drzwi nie omija zabezpieczenia. Ważny QR biletu nadal wpuszcza gracza; sześciocyfrowy PIN czeka na koniec blokady.
 
 ### Demo — S7: słaba bateria
 
@@ -76,7 +78,7 @@ Narrację S1–S7 czytamy z głównego tekstu powyżej — po 1–2 zdania przy 
 | **1. S1 — rezerwacja i wejście** | Jan: Husarska, przyszły wtorek 19–20, 1 godzina, liczba osób w limicie. W „Wybierz termin” wybierz dzień i godzinę. Utwórz rezerwację, pokaż timer, otwórz bramkę i wybierz „Zapłać”. Wróć do aplikacji i biletu. MOSiR: skocz do tego wtorku 18:55. W symulatorze wybierz bramę Husarskiej i podaj PIN z biletu w „Czytnik / PIN”. | Bilet z PIN/QR po płatności, zielony wynik otwarcia i „Otwarcie kodem” (`OPEN_OK`) w pulpicie. Kod obejmuje bramę i zaplecze obiektu.                                  |
 | **2. S2 — brak płatności**       | Ola: wybierz inny przyszły wolny slot, utwórz rezerwację i zamknij płatność bez płacenia. MOSiR: „+15 min”. Odśwież rezerwacje i dostępność.                                                                                                                                                                                        | Status „wygasła”, ponownie wolny slot i brak biletu z aktywnym kodem. Nie czekamy kwadransa na scenie.                                                                 |
 | **3. S3 — pierwszeństwo szkoły** | Zresetuj zegar po S2, żeby zwykła blokada zachowała wymagane 72 h wyprzedzenia. Dyrektor A: Husarska, sobota za tydzień 9–14, powód „dzień otwarty”, podgląd kolizji, zatwierdzenie. Jan: powiadomienie → wybierz przeniesienie na wolny termin albo zwrot.                                                                         | Kolizja przed zapisem, zablokowany czas szkoły, unieważnienie starego kodu i rozwiązanie konfliktu przez mieszkańca. W jednym przebiegu wykonaj jedną z dwóch decyzji. |
-| **4. S6 — pięć złych PIN-ów**    | Husarska: wpisz pięć razy kod, który podczas przygotowania potwierdzono jako nieważny; wszystkie próby w ciągu 10 minut czasu demo. Otwórz alerty MOSiR.                                                                                                                                                                            | Alert `ALERT_BRUTE_FORCE`, historia prób i blokada wejścia na obiekcie. Wykonujemy po S1, by nie blokować wcześniejszego wejścia Jana.                                 |
+| **4. S6 — pięć złych PIN-ów**    | Husarska: wpisz pięć razy kod, który podczas przygotowania potwierdzono jako nieważny; wszystkie próby w ciągu 10 minut czasu demo. Otwórz alerty MOSiR.                                                                                                                                                                            | Alert `ALERT_BRUTE_FORCE`, historia prób i blokada PIN-ów na obiekcie; ważny QR nadal działa. Wykonujemy po S1, by nie blokować wcześniejszego wejścia Jana.           |
 | **5. S7 — bateria i reakcja**    | Przełącz na Orlik nr 2 i wyślij raport baterii 18% w symulatorze. W pulpicie rozwiń „Urządzenia i dostęp”. Pokaż alert i zadanie; kliknij „Potwierdź”. Dla urządzenia online wykonaj zdalne otwarcie albo wydaj kod serwisowy; pokaż obsługę zadania.                                                                               | Alert `ALERT_BATTERY`, zadanie oraz zapis reakcji dyspozytora. Nie zakładamy otwartego alertu z seeda.                                                                 |
 | **6. Bonus — role**              | Jeśli jest czas: MOSiR zaprasza nowy, nieużywany adres jako dyrektora wybranej szkoły. Skopiuj link, otwórz incognito, ustaw hasło i pokaż dostępny zakres.                                                                                                                                                                         | Nowy dyrektor widzi swoją szkołę; nie dostaje uprawnień MOSiR ani dostępu do pozostałych szkół.                                                                        |
 | **7. S4 — tylko plan rozwoju**   | Nie wykonuj rezerwacji cyklicznej: `create_series` nie jest zaimplementowane. Ewentualnie powiedz o planie dla klubów.                                                                                                                                                                                                              | Jasna granica MVP; nie przedstawiamy planowanej funkcji jako działającej.                                                                                              |
@@ -92,6 +94,14 @@ Priorytet przy ograniczeniu czasu: pełne S1 i S2. Następnie S3, S6 i S7 w tej 
 **Dwie osoby klikają ten sam slot — kto wygrywa?** Baza serializuje rezerwacje blokadą doradczą na obiekt, a constraint EXCLUDE GiST na zakresach czasu wyklucza nakładanie aktywnych wpisów. Druga osoba dostaje „Termin właśnie zajęty”; reguła ma test pgTAP.
 
 **Jak działa blokada na 15 minut?** Rezerwacja `PENDING` ma serwerowe `expires_at`. Wygaszamy ją przy operacjach rezerwacji i dostępności oraz cyklicznie przez cron. Konto może mieć najwyżej dwie oczekujące rezerwacje. Timer korzysta z czasu serwera. Po wygaśnięciu termin wraca do puli; kod powstaje dopiero po płatności, a spóźniona płatność otrzymuje status zwrotu w mocku.
+
+**Co obejmuje lockout?** Liczymy tylko próby z okna `(app_now() - 10 min, app_now()]`; przyszłe zdarzenia po cofnięciu zegara demo nie blokują. Wszystkie PIN-y czekają, a ważne tokeny QR rezerwacji, serii i kodów serwisowych przechodzą pełną walidację czasu, opłacenia, ścieżki i unieważnienia. Obsługa QR serii w zamku nie oznacza wdrożenia tworzenia serii S4. Odrzucone próby podczas lockoutu mogą go podtrzymać.
+
+**Co, jeśli gracz nie odpowie na zmianę planu szkoły?** `expire_pending` automatycznie zwraca pieniądze za nierozwiązaną rezerwację `TO_RESCHEDULE` od chwili jej początku i tworzy powiadomienie. Działa leniwie przy operacjach, przez cron i zegar demo.
+
+**Jak chronimy plan lekcji?** Nowa blokada wypełnia tylko luki w istniejącym czasie szkoły. Okres już w całości szkolny daje czytelny błąd. `remove_school_block` zdejmuje wszystkie niezakończone części danej blokady dodanej przez szkołę/MOSiR, zachowuje stały plan i nie przywraca przesuniętych rezerwacji ani kodów. Scalanie blokady z lekcjami było błędem AI, poprawionym migracją i testem regresji.
+
+**Jak daleko można rezerwować?** Start nowej rezerwacji lub przeniesienia jest ograniczony do 21 dni od czasu serwera; dostępność stosuje ten sam limit. Harmonogram szkoły z seeda obejmuje 4 tygodnie i wymaga odnawiania.
 
 **Co, jeśli zamek nie ma internetu?** MVP pokazuje alert offline i odmawia zdalnego otwarcia. Fizyczną drogą awaryjną jest klucz i interwencja obsługi. Docelowo zamek dostanie wcześniej kody czasowe do weryfikacji offline; trzeba obsłużyć kolejkę unieważnień i ryzyko opóźnienia ich dostarczenia. Kod serwisowy domyślnie działa 30 minut, ale samo jego wydanie w aplikacji nie zapewnia działania odłączonego fizycznego zamka. Projekt transmisji zakłada klucz per urządzenie, AES-128, HMAC-SHA-256 oraz nonce i znacznik czasu; nie jest to wdrożona integracja sprzętowa MVP.
 

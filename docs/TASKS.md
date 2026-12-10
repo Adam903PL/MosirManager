@@ -14,16 +14,16 @@
 
 ## DB
 
-| #   | Zadanie                                                                                                                       | Scen.    | Kto       | Stan |
-| --- | ----------------------------------------------------------------------------------------------------------------------------- | -------- | --------- | ---- |
-| D1  | Schemat, RLS, seed                                                                                                            | –        | Claude #1 | ✅   |
-| D2  | Rezerwacja, płatność, wygasanie, zamki, zegar demo + testy                                                                    | S1 S2 S6 | Claude #1 | ✅   |
-| D3  | Urządzenia, alerty, zdalne otwarcie, kod serwisowy + testy                                                                    | S7       | Claude #1 | ✅   |
-| D4  | `preview_school_block`, `add_school_block` (72 h / awaryjna), `resolve_conflict`, powiadomienia, `add_operator_block` + testy | S3       | Claude #1 | ✅   |
-| D5  | Zaproszenia adminów: przyjęcie zaproszenia → rola + szkoła; blokada / przepięcie admina                                       | rola     | Claude #1 | ✅   |
-| D6  | (stretch) światło ON/OFF wokół rezerwacji                                                                                     | S8       |           |      |
-| D7  | (stretch) serie klubu `create_series`                                                                                         | S4       |           |      |
-| D8 | Poprawki audytu DB: lockout/QR, zwroty, horyzont, scalanie i zdejmowanie blokad, niezależne testy | S2 S3 S6 | Codex (task_667a106553c7) | ✅ 149 testów pgTAP |
+| #   | Zadanie                                                                                                                                       | Scen.    | Kto                       | Stan                                                      |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------- | --------------------------------------------------------- |
+| D1  | Schemat, RLS, seed                                                                                                                            | –        | Claude #1                 | ✅                                                        |
+| D2  | Rezerwacja, płatność, wygasanie, zamki, zegar demo + testy                                                                                    | S1 S2 S6 | Claude #1                 | ✅                                                        |
+| D3  | Urządzenia, alerty, zdalne otwarcie, kod serwisowy + testy                                                                                    | S7       | Claude #1                 | ✅                                                        |
+| D4  | `preview_school_block`, `add_school_block` (72 h / awaryjna), `resolve_conflict`, powiadomienia, `add_operator_block` + testy                 | S3       | Claude #1                 | ✅                                                        |
+| D5  | Zaproszenia adminów: przyjęcie zaproszenia → rola + szkoła; blokada / przepięcie admina                                                       | rola     | Claude #1                 | ✅                                                        |
+| D6  | (stretch) światło ON/OFF wokół rezerwacji                                                                                                     | S8       |                           |                                                           |
+| D7  | (stretch) serie klubu `create_series`                                                                                                         | S4       |                           |                                                           |
+| D8  | Poprawki audytu DB: lockout/QR, zwroty, horyzont 21 dni, wypełnianie luk i zdejmowanie części blokad z ochroną planu lekcji, niezależne testy | S2 S3 S6 | Codex (task_667a106553c7) | ✅ 151 testów pgTAP; migracje na main i Cloud; CI zielone |
 
 ## Web A (Codex)
 
@@ -57,16 +57,26 @@
 
 ## Dokumentacja i demo
 
-| #   | Zadanie                                                                         | Kto                         | Stan                                                                                |
-| --- | ------------------------------------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------- |
-| X1  | `docs/DECISIONS.md` (podział czasu, kody, awarie, z czego zrezygnowaliśmy)      |                             | Claude #1 ✅                                                                        |
-| X2  | Web dostępny z telefonu: Railway https://web-production-bde6afe4.up.railway.app | Claude #1                   | ✅                                                                                  |
-| X3  | README: panele, scenariusze demo krok po kroku, testy i dokumenty               | Codex                       | ✅                                                                                  |
-| X4  | Świeży seed w Cloud przed demo + próba generalna S1→S7                          |                             |                                                                                     |
-| X5  | Speech (problem, rozwiązanie, demo, wartość, następny krok)                     | Codex                       | ✅                                                                                  |
-| X6  | README: demo rzeczywistego zaproszenia dyrektora po WA5                         | Web B (Codex)               | ✅                                                                                  |
-| X7  | Lokalne granice Suspense dla `/login` i `/school` (Next 16)                     | Web B (Codex)               | ✅                                                                                  |
-| X8  | Dokumentacja po audycie: README, speech, decyzje i dziennik AI                  | Codex (worker dokumentacji) | ✅ etykiety sprawdzone w kodzie; oczekujące migracje DB opisane jako następne kroki |
+| #   | Zadanie                                                                             | Kto                         | Stan                                                                                                                             |
+| --- | ----------------------------------------------------------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| X1  | `docs/DECISIONS.md` (podział czasu, kody, awarie, z czego zrezygnowaliśmy)          |                             | Claude #1 ✅                                                                                                                     |
+| X2  | Web dostępny z telefonu: Railway https://web-production-bde6afe4.up.railway.app     | Claude #1                   | ✅                                                                                                                               |
+| X3  | README: panele, scenariusze demo krok po kroku, testy i dokumenty                   | Codex                       | ✅                                                                                                                               |
+| X4  | Próba generalna S1, S2, S3, S6 i S7 na Cloud po migracjach; świeży seed przed sceną | Koordynator                 | ✅ API/web 30/30; fizyczny telefon i odświeżenie seeda przed sceną do wykonania                                                  |
+| X5  | Speech (problem, rozwiązanie, demo, wartość, następny krok)                         | Codex                       | ✅                                                                                                                               |
+| X6  | README: demo rzeczywistego zaproszenia dyrektora po WA5                             | Web B (Codex)               | ✅                                                                                                                               |
+| X7  | Lokalne granice Suspense dla `/login` i `/school` (Next 16)                         | Web B (Codex)               | ✅                                                                                                                               |
+| X8  | Dokumentacja po audycie: README, speech, decyzje i dziennik AI                      | Codex (worker dokumentacji) | ✅ etykiety sprawdzone w kodzie; migracje audytu opisane jako wdrożone na main i Cloud; 151 pgTAP, CI zielone, próba Cloud 30/30 |
+
+## Wynik audytu DB — wdrożone na main i Supabase Cloud
+
+- Lockout liczy tylko zdarzenia z ostatnich 10 minut do `app_now()`; przyszłe zdarzenia po cofnięciu zegara nie blokują.
+- Ważny QR `BOOKING` / `SERIES` / `SERVICE` działa podczas lockoutu po pełnej walidacji; wszystkie PIN-y czekają. Tworzenie serii S4 pozostaje planem.
+- `TO_RESCHEDULE` bez decyzji gracza od chwili początku → automatyczny zwrot i powiadomienie przez `expire_pending`.
+- Rezerwacje, przeniesienia i dostępność: start najwyżej 21 dni od `app_now()`; seed planu szkoły obejmuje 4 tygodnie.
+- Nowa blokada szkoły wypełnia tylko luki, bez scalania z lekcjami; okres w całości szkolny daje czytelny błąd.
+- `remove_school_block` zdejmuje wszystkie niezakończone części jednej blokady szkoły/MOSiR, zachowuje stały plan i nie przywraca przesuniętych rezerwacji ani kodów.
+- Weryfikacja po migracjach: 151 pgTAP zielonych, GitHub CI zielone, próba Cloud S1/S2/S3/S6/S7 30/30 kroków API/web. Próbę API/web odtwarza `pnpm rehearsal` (`scripts/rehearsal.mjs`); próba fizycznego telefonu pozostaje osobna.
 
 ## Pomysły (po MVP)
 

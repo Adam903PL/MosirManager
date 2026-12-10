@@ -106,6 +106,8 @@ Hasło dla wszystkich kont: `demo1234`.
 
 Seed (daty względem dnia uruchomienia): 5 obiektów z urządzeniami i ścieżkami wejścia, czas szkoły pn–pt 7:30–16:00
 na 4 tygodnie, rezerwacje PAID / PENDING / EXPIRED z kodami oraz otwarty alert baterii (Orlik nr 2, 18%).
+Start rezerwacji i przeniesienia jest ograniczony w bazie do 21 dni od czasu serwera (`app_now()`);
+dostępność stosuje ten sam limit. Harmonogram trzeba odnawiać.
 
 ## Scenariusze demo krok po kroku
 
@@ -184,6 +186,13 @@ unieważnionych kodów ani blokad. Daty w seedzie zależą od dnia jego uruchomi
    Alternatywnie kliknij **„Chcę zwrot pieniędzy”**, potem **„Tak, chcę zwrot”**:
    status zmieni się na **„Zwrócona”**.
    To dwie alternatywy dla jednej kolizji; do pokazania obu potrzebne są dwie rezerwacje.
+   Bez decyzji Jana rezerwacja `TO_RESCHEDULE` w chwili swojego początku podlega automatycznemu
+   zwrotowi z powiadomieniem (przez `expire_pending`, cron lub zmianę zegara demo).
+
+Nowa blokada szkoły wypełnia tylko luki w istniejącym czasie szkoły; wcześniejsze wpisy pozostają.
+Zakres już w całości szkolny daje błąd „W tym czasie obiekt już należy do szkoły.”.
+RPC `remove_school_block` zdejmuje wszystkie niezakończone części jednej blokady dodanej przez szkołę/MOSiR,
+zachowując stały plan lekcji. Zdjęcie nie przywraca przesuniętych rezerwacji ani kodów.
 
 ### S6 – pięć błędnych kodów i alert dyspozytora
 
@@ -194,6 +203,10 @@ unieważnionych kodów ani blokad. Daty w seedzie zależą od dnia jego uruchomi
 2. **MOSiR, web `/admin`:** po maksymalnie kilku sekundach zobaczysz **„Alert: seria błędnych kodów”**
    (`ALERT_BRUTE_FORCE`) oraz zdarzenia w logu. Kliknij **„Potwierdź”**: alert otrzyma status ACK.
    Kliknięcie **„Rozwiąż”** zamyka alert, ale nie skraca blokady prób na obiekcie.
+   Licznik obejmuje wyłącznie ostatnie 10 minut do teraz: `(app_now() - 10 min, app_now()]`.
+   Po cofnięciu zegara demo zdarzenia z przyszłości nie podtrzymują lockoutu. Ważny QR rezerwacji,
+   serii lub kodu serwisowego nadal przechodzi pełną walidację i otwiera właściwe urządzenie;
+   wszystkie PIN-y czekają. S4 (tworzenie serii) pozostaje poza MVP.
 3. **MOSiR, `/simulator` lub `/admin`:** po pokazaniu alertu kliknij **„+15 min”**,
    aby minęło dziesięciominutowe okno lockoutu przed kolejnymi próbami wejścia.
 
@@ -251,14 +264,21 @@ pnpm lint          # lint web i mobile
 pnpm build         # produkcyjny build web
 ```
 
+Po migracjach audytu: **151 testów pgTAP zielonych, CI na GitHubie zielone**.
+Próba S1, S2, S3, S6 i S7 na Supabase Cloud po migracjach: **30/30 kroków przez API i web**.
+Powtórzenie próby: `pnpm rehearsal` uruchamia `scripts/rehearsal.mjs`, korzystając z konfiguracji
+`apps/mobile/.env.local` (lub tych samych zmiennych środowiskowych) i działającego web.
+Skrypt tworzy dane scenariuszy, po czym sprząta swoje rezerwacje, blokady i alerty oraz cofa zegar demo.
+
 Testy pgTAP sprawdzają logikę bazy i uprawnienia:
 
 - kolizję dwóch rezerwacji jednego terminu, cenę i limit oczekujących rezerwacji;
 - wygaśnięcie po 15 minutach, powrót slotu do puli i zwrot płatności po wygaśnięciu;
 - zakaz rezerwacji w czasie szkoły, także po rozszerzeniu okna operatora;
 - kod dopiero po płatności, idempotencję potwierdzenia, ważność kodu i ścieżkę urządzeń;
-- pięć błędnych prób, lockout oraz zasady kodu serwisowego;
-- blokady szkoły, kolizje, unieważnienie kodu, powiadomienia, przeniesienie i zwrot;
+- pięć błędnych prób, okno lockoutu bez przyszłych zdarzeń i ważne QR podczas blokady PIN-ów;
+- blokady szkoły wypełniające luki, zdejmowanie ich części z ochroną planu lekcji, kolizje i unieważnienie kodu;
+- powiadomienia, przeniesienie, automatyczny zwrot nierozwiązanej kolizji oraz limit startu 21 dni;
 - zaproszenia, przypisania i blokowanie administratorów oraz ochronę przed przejęciem roli;
 - RLS: izolację szkół, prywatność rezerwacji i kodów oraz odmowę wywołania płatności przez mieszkańca;
 - raportowanie baterii i łączności, alerty, zdalne otwarcie i zadania serwisowe.
