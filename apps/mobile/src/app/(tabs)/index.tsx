@@ -13,6 +13,7 @@ import type { Database } from '@mosir/shared';
 
 import { IsoModel } from '@/components/IsoModel';
 import { Badge, Banner, Card, LoadingState, type BadgeTone } from '@/components/ui';
+import { WalletCard } from '@/components/WalletCard';
 import { Spacing, useAppTheme } from '@/constants/theme';
 import { facilityTypeLabel, formatPln } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
@@ -41,6 +42,7 @@ export default function FacilitiesScreen() {
   const [facilities, setFacilities] = useState<FacilityRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const fetchFacilities = useCallback(async () => {
@@ -80,6 +82,7 @@ export default function FacilitiesScreen() {
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
+    setRefreshKey((key) => key + 1);
     await fetchFacilities();
     setRefreshing(false);
   }, [fetchFacilities]);
@@ -113,6 +116,7 @@ export default function FacilitiesScreen() {
           <Text style={[styles.intro, { color: theme.textSecondary }]}>
             Cały obiekt dla Twojej ekipy.
           </Text>
+          <WalletCard key={refreshKey} />
           <TextInput
             value={query}
             onChangeText={setQuery}
