@@ -53,7 +53,7 @@
 ## Dokumentacja i demo
 | # | Zadanie | Kto | Stan |
 |---|---|---|---|
-| X1 | `docs/DECISIONS.md` (podział czasu, kody, awarie, z czego zrezygnowaliśmy) | | |
+| X1 | `docs/DECISIONS.md` (podział czasu, kody, awarie, z czego zrezygnowaliśmy) | | Claude #1 ✅ |
 | X2 | Web dostępny z telefonu: Railway https://web-production-bde6afe4.up.railway.app | Claude #1 | ✅ |
 | X3 | README: zrzuty, scenariusze demo krok po kroku | | |
 | X4 | Świeży seed w Cloud przed demo + próba generalna S1→S7 | | |
