@@ -10,7 +10,7 @@
     "format": "prettier --write .",
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
-    "db:types": "supabase gen types typescript --local > packages/shared/src/database.types.ts",
+    "db:types": "supabase gen types typescript --local > packages/shared/src/database.types.tmp && mv packages/shared/src/database.types.tmp packages/shared/src/database.types.ts",
     "test": "supabase test db"
   },
   "devDependencies": {
