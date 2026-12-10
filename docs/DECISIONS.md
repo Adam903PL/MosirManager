@@ -5,9 +5,9 @@ co robimy, gdy technologia zawodzi, i z czego świadomie zrezygnowaliśmy.
 Testy pgTAP sprawdzają kolizje, wygasanie, płatności, okna kodów, lockout, blokady szkoły,
 uprawnienia, zaproszenia i obsługę urządzeń. Timer UI sprawdzamy osobno w aplikacji;
 pgTAP nie sprawdza działania harmonogramu crona ani fizycznego wyjścia ewakuacyjnego.
-Po migracjach audytu: **151 testów pgTAP zielonych, CI na GitHubie zielone**; próba S1, S2, S3, S6 i S7
-na Supabase Cloud: **30/30 kroków przez API i web**. Projekty integracji sprzętowej i retencji
-opisane poniżej pozostają następnymi krokami.
+Po poprawkach z nocy 10/11.12: **245 testów pgTAP w 17 plikach, wszystkie zielone** (wynik strumienia DB).
+Sprawdzenie `pnpm test:unit`: **29/29 PASS**, w tym 10 testów logiki mobile. Próba S1, S2, S3, S6 i S7
+na Supabase Cloud po wdrożeniu web: **29/29 kroków PASS** (wynik koordynatora). Integracja sprzętowa pozostaje projektem.
 
 ---
 
@@ -38,9 +38,10 @@ EXCLUDE USING gist (facility_id WITH =, period WITH &&)
 - **Gracz rozwiązuje konflikt sam** (`resolve_conflict`): nowy wolny termin tej samej długości (nowy kod) albo zwrot.
 - **MOSiR** (super admin) może dodać blokadę serwisową/turniejową, ale **nie w czasie szkoły**.
 - Okno operatora (`operator_hours`) to godziny, w których MOSiR w ogóle sprzedaje obiekt (seed: pn–pt 16–22, weekend 8–22).
-- **Czas szkoły to wpisy wygenerowane na 4 tygodnie.** Baza ogranicza start nowych rezerwacji,
-  przeniesień i oferowanej dostępności do 21 dni od `app_now()` (włącznie). Kalendarz trzeba odnawiać;
-  docelowo czas szkoły będzie regułą tygodniową, niezależną od daty seeda.
+- **Czas szkoły wynika z reguły tygodniowej `school_timetable`.** Codzienny cron wywołuje
+  `extend_school_timetable(28)`, wypełniając luki blokadami na 28 dni do przodu. Seed daje początkowe
+  4 tygodnie; plan nie kończy się wraz z seedem. Sprzedaż i przeniesienia mają horyzont 21 dni,
+  mobile pokazuje 3 tygodnie, a szkoła widzi reguły bez możliwości ich edycji.
 - **Nowa blokada szkoły wypełnia tylko luki** w istniejącym czasie szkoły, zachowując wcześniejsze wpisy.
   Okres w całości szkolny daje błąd „W tym czasie obiekt już należy do szkoły.”. Scalanie było błędem AI
   poprawionym w migracji `20261210223000_school_block_pieces.sql` (zob. [AI_LOG.md](AI_LOG.md)).
@@ -56,10 +57,13 @@ EXCLUDE USING gist (facility_id WITH =, period WITH &&)
 - Rezerwacja startuje jako `PENDING` z `expires_at = teraz + 15 min`. Wygaszanie (`expire_pending`) jest **leniwe**
   (wołane przy każdej rezerwacji/odczycie dostępności) i dodatkowo co minutę przez `pg_cron`. Po wygaśnięciu slot
   wraca do puli, a rezerwacja ma status `EXPIRED` (scenariusz S2).
-- **Max 2 nieopłacone rezerwacje na konto.** Otwarta rejestracja pozwala obejść ten limit wieloma kontami;
-  to ograniczenie MVP. Następny krok: OAuth, limity żądań i CAPTCHA przy podejrzanej aktywności.
+- **Max 2 nieopłacone i 5 nadchodzących rezerwacji na konto** (PENDING/PAID z końcem w przyszłości).
+  `create_reservation` blokuje najpierw użytkownika, potem obiekt: równoległe żądania na różne obiekty
+  nie omijają limitu. Aplikacje mają logowanie na konta demo, bez ekranu rejestracji; konto można
+  utworzyć przez API Supabase, więc wiele kont pozostaje ograniczeniem MVP. Następne kroki:
+  OAuth, limity żądań i zasady zwrotu tylko do 24 h przed startem.
 - Timer w aplikacji liczy się z `expires_at` i `server_now` z serwera, nie z zegara telefonu.
-- Płatność jest dostępna tylko w aplikacji mobilnej: „Zapłać” → animacja płatności symulowanej →
+- Płatność w aplikacji mobilnej: „Zapłać” → animacja płatności symulowanej →
   RPC `pay_reservation(p_payment_id, p_source)` → bilet (`CARD` albo `WALLET`). Web nie udostępnia bramki ani endpointu potwierdzania płatności.
 - `pay_reservation` sprawdza właściciela, blokadę konta i termin płatności; opłaca tylko własną rezerwację.
   Próba po wygaśnięciu nie wydaje kodu. `confirm_payment` pozostaje kontraktem webhooka przyszłej prawdziwej bramki:
@@ -68,8 +72,14 @@ EXCLUDE USING gist (facility_id WITH =, period WITH &&)
 - `top_up_wallet` przyjmuje **10–2000 zł**; saldo po doładowaniu nie może przekroczyć **5000 zł**. Seed daje Janowi 1000 zł. Doładowanie i karta są symulowane, bez bramki i bez danych kart.
 - `pay_reservation` obciąża saldo i opłaca rezerwację w jednej transakcji; brak środków odrzuca płatność. Prefiks `provider_tx_id` rozróżnia `wallet-` i `card-`; panel MOSiR pokazuje „Saldo” / „Karta demo”.
 - **Zwrot zapewnia trigger** przy przejściu płatności z salda w `REFUNDED`: anulowanie, rezygnacja po kolizji i automatyczny zwrot dopisują `REFUND` do księgi. Unikalność zwrotu dla płatności zapobiega podwójnemu uznaniu salda; karta demo nie zasila portfela. Limit 5000 zł dotyczy doładowań i nie blokuje należnego zwrotu.
-- Asystent MCP jest rozwijany osobno i korzysta z tych samych reguł rezerwacji i płatności z salda, w granicach uprawnień użytkownika.
+- **Asystent MCP działa** jako zalogowany mieszkaniec, przez te same RPC i RLS, bez service role.
+  Kupuje wyłącznie z salda po wycenie z tej sesji (do 5 min), potwierdzeniu dokładnej kwoty
+  i sprawdzeniu limitu transakcji (domyślnie 300 zł). Błędy płatności, anulowania i odczytu biletu są jawne.
 
+- **Płatności demonstracyjne mają przełącznik `settings.demo_payments`** (seed `true`, brak klucza = wyłączone).
+  Przy `false` baza odrzuca `CARD` i doładowania, mobile ukrywa te opcje, a płatność `WALLET` nadal działa.
+  Produkcyjna droga płatności kartą to webhook operatora → `confirm_payment` (service role); integracja bramki
+  i rzeczywisty zwrot na kartę pozostają do wdrożenia. Karta demo nie pobiera ani nie zwraca prawdziwych pieniędzy.
 - Cena: za obiekt za godzinę, nie za osobę. Organizator odpowiada za grupę.
 
 ## 3. Kody dostępu: generowanie i unieważnianie
@@ -108,17 +118,25 @@ EXCLUDE USING gist (facility_id WITH =, period WITH &&)
 | Gracz nie może wejść         | Telefon do dyspozytora → zdalne otwarcie online (`remote_open`, zdarzenie `REMOTE_OPEN` + wpis w `audit_log`). Domofon w MVP jest reprezentowany tylko jako zdarzenie `INTERCOM_CALL`; nie ma połączenia głosowego z obsługą.                                                                                                              |
 | Płatność nie dochodzi        | Rezerwacja wygasa po 15 min, slot wraca do puli. Płatność spóźniona → zwrot. Webhook jest idempotentny (`provider_tx_id unique`).                                                                                                                                                                                                          |
 | Szkoła nagle potrzebuje sali | Blokada awaryjna → gracze dostają powiadomienie i wybierają nowy termin albo zwrot.                                                                                                                                                                                                                                                        |
-| Wyjście ewakuacyjne          | Blokujemy tylko wejście; wyjście zawsze wolne.                                                                                                                                                                                                                                                                                             |
+| Wyjście ewakuacyjne          | Wymaganie dla wdrożenia sprzętowego: blokujemy tylko wejście; wyjście musi być zawsze wolne.                                                                                                                                                                                                                                               |
 
 **Bezpieczna transmisja do zamków (projekt, nie MVP):** klucz per urządzenie, komendy szyfrowane AES-128, podpis
 SHA-256 (HMAC), nonce + znacznik czasu przeciw powtórzeniu. W MVP symulator uwierzytelnia się sekretem urządzenia
 trzymanym w osobnej tabeli `device_secrets` bez dostępu dla klientów API.
 
+### Ochrona czasu szkoły przy interwencji
+
+`remote_open` w czasie szkoły i `issue_service_code`, którego ważność nachodzi na szkołę, odrzucają zwykłe
+wywołanie z `hint = LESSON_IN_PROGRESS`. MOSiR może działać awaryjnie po podaniu niepustego powodu.
+Zdarzenie i audit log zapisują `emergency`, `during_lesson`, `reason`; szkoła widzi interwencję na czerwono
+w `/school`, bez nazw organizatorów. Wyjątek dotyczy interwencji, nie sprzedaży: rezerwacje w czasie szkoły są zabronione.
+
 ## 5. Role i bezpieczeństwo
 
 - Trzy role: mieszkaniec (`user`), dyrektor (`school_admin`, tylko swoje szkoły), MOSiR (`super_admin`).
-- **Klient tylko czyta (RLS), każdy zapis idzie przez funkcję RPC** (`security definer`, `search_path = ''`, jawny
-  `grant execute`). Jedno źródło logiki dla web i mobile.
+- **Zmiany biznesowe idą przez funkcje RPC** (`security definer`, `search_path = ''`, jawny
+  `grant execute`), odczyty przez RLS. Wyjątki bezpośredniego zapisu to własna nazwa profilu i oznaczenie
+  powiadomienia jako przeczytanego. Jedno źródło logiki dla web, mobile i MCP.
 - Super admina nie da się zarejestrować – tylko seed/SQL. Rola zmieniana wyłącznie przez RPC super admina.
 - Dyrektor dostaje rolę tylko przez **link zaproszenia** (konto z `invited_at`); samodzielna rejestracja na zaproszony
   e-mail nie daje roli. Istniejące konto mieszkańca nie zostanie dyrektorem przez zaproszenie (mogła je założyć
@@ -126,50 +144,69 @@ trzymanym w osobnej tabeli `device_secrets` bez dostępu dla klientów API.
 - Każda akcja super admina → `audit_log`. Zdarzenia zamków → `events`.
 - Klucz service role tylko w zmiennych serwera Next (Railway), nigdy w mobile ani w repo.
 
-### Retencja logów — polityka docelowa
+### Retencja logów — wdrożona polityka MVP
 
-Proponujemy przechowywać zdarzenia dostępu przez 12 miesięcy, potem usuwać identyfikatory osób,
-kodów i rezerwacji, pozostawiając miesięczne agregaty wykorzystania i awarii. `audit_log` działań
-administratorów przechowujemy 24 miesiące, a potem usuwamy. Payloady nie powinny zawierać PIN-ów,
-tokenów QR ani danych uczestników; zbieramy minimum danych organizatora. To propozycja do uzgodnienia
-z operatorem przed produkcją. **W MVP nie ma crona retencji** — wdrożenie czyszczenia i anonimizacji
-oraz testów tej polityki jest następnym krokiem; istniejący cron dotyczy wygaszania rezerwacji.
+Codzienny cron uruchamia `purge_old_data()`: po 12 miesiącach czyści `actor_id`, `entry_id` i cały
+`payload` zdarzeń, zachowując obiekt, urządzenie, typ i czas. Przeczytane powiadomienia usuwa po 90 dniach.
+`audit_log` po 24 miesiącach usuwa tylko wywołanie systemowe bez użytkownika (cron), nigdy konto MOSiR.
+Każde uruchomienie zapisuje liczniki zmian w `audit_log`; płatności i księga salda pozostają.
+Granice wyznacza prawdziwy `now()` i niezmienny dla klienta `recorded_at`, a nie czas zdarzenia z zegara demo.
+To świadomy wyjątek od `app_now()`: ani przesunięcie zegara do przodu, ani zapis przy cofniętym zegarze
+nie mogą przyspieszyć niszczenia śladów. Okresy przechowywania wymagają potwierdzenia z operatorem przed produkcją.
 
 ## 6. Skala: 5 vs 40 obiektów
 
 - Constraint GiST, indeksy i blokady per obiekt ograniczają oczekiwanie między różnymi obiektami;
   wygaszanie jest leniwe i wspierane cronem. Nie mamy jeszcze pomiarów obciążenia dla 40 obiektów.
 - Obsługa alertów i organizacja dyżurów mogą być wąskim gardłem. Potrzebne są pomiary oraz priorytety;
-  automatyka światła pozostaje planem.
+  automatyka światła już działa (S8).
 - Drugi limit: API chmury producenta zamków – stąd kody offline w zamkach.
 
-## 7. Z czego świadomie zrezygnowaliśmy
+## 7. Raport i automatyka
 
-| Rezygnacja                                               | Dlaczego / następny krok                                                                                                                                                                                                                                                                                                                                    |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Prawdziwe płatności                                      | Płatność symulowana z animacją w aplikacji mobilnej (`pay_reservation`). Następny krok: operator płatności (BLIK/karta) i webhook `confirm_payment` – nie przechowujemy danych kart.                                                                                                                                                                        |
-| OAuth Google/Apple                                       | Logowanie e-mail + hasło na demo. Następny krok zgodny z RODO z briefu.                                                                                                                                                                                                                                                                                     |
-| QR per uczestnik, śluzy                                  | Jeden kod na rezerwację – Orliki nie mają czytników per osoba.                                                                                                                                                                                                                                                                                              |
-| Push, e-maile                                            | Powiadomienia in-app (tabela `notifications`), zaproszenia jako link do skopiowania – limity SMTP.                                                                                                                                                                                                                                                          |
-| Realtime                                                 | Polling co kilka sekund – mniej ryzyka na demo.                                                                                                                                                                                                                                                                                                             |
-| Rezerwacje cykliczne i kod trenera (S4)                  | Brief uwzględnia je w rdzeniu 01, ale nasze MVP ich nie realizuje. Priorytetem był pełny przepływ jednorazowej rezerwacji S1 i wygasania S2. Docelowo `reservation_series`, wystąpienia w Europe/Warsaw z podglądem kolizji, jedna płatność za serię i kod trenera ważny wyłącznie podczas opłaconych wystąpień. `create_series` nie jest zaimplementowane. |
-| CRUD szkół i obiektów, edytor harmonogramu szkoły        | Dane z seeda; blokady dodaje się pojedynczo.                                                                                                                                                                                                                                                                                                                |
-| Check-in ze zdjęciem usterki (S5), raport dla gminy (S9) | Poza zakresem MVP – opis.                                                                                                                                                                                                                                                                                                                                   |
-| Basen i sale bez odcięcia reszty budynku                 | Tryb `STAFFED`: rezerwacja tak, wejście z obsługą (ratownicy).                                                                                                                                                                                                                                                                                              |
-| Osobna rezerwacja torów basenu                           | Obecnie rezerwujemy cały obiekt, także basen; pojemność z seeda nie tworzy osobnych torów. Tory jako niezależne zasoby z własnymi kolizjami i cennikiem to następny krok.                                                                                                                                                                                   |
-| Zwrot proporcjonalny za przerwaną grę                    | Pełny zwrot albo przeniesienie.                                                                                                                                                                                                                                                                                                                             |
-| Faktury                                                  | Pole NIP do dodania.                                                                                                                                                                                                                                                                                                                                        |
+`pilot_report` zwraca dane per obiekt za maksymalnie 92 dni: godziny udostępnione (okno operatora minus
+czas szkoły i blokady), godziny opłaconych rezerwacji, wykorzystanie, przychód, liczby opłaconych/anulowanych/
+wygasłych rezerwacji, otwarcia kodem i incydenty liczone jako alerty. Otwarcia nie są liczbą osób.
+MOSiR ma wszystkie obiekty, dyrektor tylko swoje. Raport `/admin/raport` ma CSV i druk, a pulpit KPI dziś / 7 dni.
+Wykorzystanie łączne liczymy jako sumę godzin zarezerwowanych / sumę udostępnionych.
+Cel +50% to `pilot_baseline_pct` × 1,5: seed 30% → 45%. Baza 30% jest założeniem do potwierdzenia z gminą.
 
-## 8. Zegar demo
+Światło S8 włącza się na start opłaconej rezerwacji, gaśnie po 5 min od końca ostatniej. Rezerwacje
+jedna po drugiej nie powodują zgaszenia. `expire_pending` uruchamia automatykę co minutę przez cron
+oraz przy operacjach i zmianie zegara demo. To symulacja przez zdarzenia LIGHT_ON/LIGHT_OFF; stan pokazują web i symulator.
 
-Cała logika używa `app_now()` = `now()` + przesunięcie z `settings`. Na demo przesuwamy czas („+15 min”, „skocz do
-wt 18:55”) bez czekania. Nigdzie nie ma gołego `now()`.
+## 8. Z czego świadomie zrezygnowaliśmy
 
-## 9. Wygląd mobile
+| Rezygnacja                                        | Dlaczego / następny krok                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prawdziwe płatności                               | Płatność symulowana z animacją w aplikacji mobilnej (`pay_reservation`). Następny krok: operator płatności (BLIK/karta) i webhook `confirm_payment` – nie przechowujemy danych kart.                                                                                                                                                                        |
+| OAuth Google/Apple                                | Logowanie e-mail + hasło na demo. Następny krok zgodny z RODO z briefu.                                                                                                                                                                                                                                                                                     |
+| QR per uczestnik, śluzy                           | Jeden kod na rezerwację – Orliki nie mają czytników per osoba.                                                                                                                                                                                                                                                                                              |
+| Push, e-maile                                     | Powiadomienia in-app (tabela `notifications`), zaproszenia jako link do skopiowania – limity SMTP.                                                                                                                                                                                                                                                          |
+| Realtime                                          | Polling co kilka sekund – mniej ryzyka na demo.                                                                                                                                                                                                                                                                                                             |
+| Rezerwacje cykliczne i kod trenera (S4)           | Brief uwzględnia je w rdzeniu 01, ale nasze MVP ich nie realizuje. Priorytetem był pełny przepływ jednorazowej rezerwacji S1 i wygasania S2. Tabela `reservation_series` i weryfikacja kodu SERIES w zamku są gotowe. Brakuje generatora wystąpień w Europe/Warsaw z podglądem kolizji i przepływu zakupu serii; `create_series` nie jest zaimplementowane. |
+| CRUD szkół i obiektów, edytor harmonogramu szkoły | Dane z seeda; reguła tygodniowa planu i jej podgląd działają, edytora nadal nie ma. Blokady dodaje się pojedynczo.                                                                                                                                                                                                                                          |
+| Check-in ze zdjęciem usterki (S5)                 | Poza zakresem MVP – opis. Raport S9 jest wdrożony.                                                                                                                                                                                                                                                                                                          |
+| Basen i sale bez odcięcia reszty budynku          | Tryb `STAFFED`: rezerwacja tak, wejście z obsługą (ratownicy).                                                                                                                                                                                                                                                                                              |
+| Osobna rezerwacja torów basenu                    | Obecnie rezerwujemy cały obiekt, także basen; pojemność z seeda nie tworzy osobnych torów. Tory jako niezależne zasoby z własnymi kolizjami i cennikiem to następny krok.                                                                                                                                                                                   |
+| Zwrot proporcjonalny za przerwaną grę             | Pełny zwrot albo przeniesienie.                                                                                                                                                                                                                                                                                                                             |
+| Pełne szyfrowanie komend do zamków                | AES-128, HMAC-SHA256, nonce i znacznik czasu są projektem integracji; MVP używa sekretu urządzenia.                                                                                                                                                                                                                                                         |
+| Ukrycie stanu zamków przed mieszkańcami           | Mobile nadal pobiera online/baterię ścieżki wejścia. Osobny publiczny widok dostępności urządzeń to następny krok.                                                                                                                                                                                                                                          |
+| Sprzątanie starych migracji                       | Wypchniętych migracji nie edytujemy; poprawki dodajemy kolejnymi plikami, aby zachować zgodność Cloud i lokalnej bazy.                                                                                                                                                                                                                                      |
+| Faktury                                           | Pole NIP do dodania.                                                                                                                                                                                                                                                                                                                                        |
+
+## 9. Zegar demo
+
+Logika rezerwacji, kodów, światła i planu używa `app_now()` = `now()` + przesunięcie z `settings`.
+Na demo przesuwamy czas („+15 min”, „skocz do wt 18:55”) bez czekania. Wyjątkiem jest retencja
+i jej `recorded_at`: używają prawdziwego `now()`, aby chronić ślady audytowe.
+
+## 10. Wygląd mobile
 
 Wybrana makieta jest wspólnym wzorem dla web i mobile: jasny, ciepły motyw, ciemnozielone nagłówki,
 izometryczne modele opisane danymi SVG bez React w `packages/shared`. Mobile zachowuje jasny motyw
-także przy ciemnym ustawieniu telefonu. Wybór terminu pokazuje statusy wolne i wybrane: obecny kontrakt
+także przy ciemnym ustawieniu telefonu. Mobile udostępnia 3 tygodnie terminów (horyzont bazy: 21 dni).
+Wybór terminu pokazuje statusy wolne i wybrane: obecny kontrakt
 `get_availability` nie rozróżnia przyczyn niedostępności, więc UI nie zgaduje, czy termin zajmuje szkoła czy rezerwacja.
 Konfiguracja Expo ma `userInterfaceStyle: light`, zgodnie z jasną paletą interfejsu;
 ustawienie potwierdzono po pobraniu zmian porządkowych.
