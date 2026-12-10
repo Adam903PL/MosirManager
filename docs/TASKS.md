@@ -80,3 +80,4 @@
 |---|---|---|
 | Wspólne modele izometryczne i mobile UI | Codex (mobile) | ✅ typecheck, lint, bundle iOS; Expo Web: logowanie, filtr, slot, rezerwacje i bilet; test telefonu do wykonania |
 | Web: tokeny, nagłówek, ekrany demo i modele izometryczne | Codex Web | ✅ |
+| Publiczny landing `/`, nawigacja sesji i weryfikacja 1440/390 px | Codex Web A | ✅ typecheck, lint, build, HTTP 200 bez sesji, CTA MOSiR, zrzuty 1440/390 px |

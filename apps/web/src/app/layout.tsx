@@ -6,6 +6,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { getViewer } from '@/lib/viewer';
+import { homeByRole } from '@/lib/auth-profile';
 import { signOut } from './auth-actions';
 import { Button } from '@/components/ui/button';
 import './globals.css';
@@ -17,7 +18,13 @@ async function SessionMenu() {
   const viewer = await getViewer();
   return viewer ? (
     <div className="flex items-center gap-4">
-      <div className="text-right text-sm">
+      <Link
+        href={homeByRole[viewer.role]}
+        className="rounded-lg bg-accent px-4 py-2 text-sm font-bold text-accent-foreground"
+      >
+        Przejdź do panelu
+      </Link>
+      <div className="hidden text-right text-sm sm:block">
         <p className="font-semibold">
           {viewer.role === 'super_admin'
             ? 'MOSiR / Operator'
@@ -33,7 +40,14 @@ async function SessionMenu() {
         </Button>
       </form>
     </div>
-  ) : null;
+  ) : (
+    <Link
+      href="/login"
+      className="rounded-lg bg-accent px-4 py-2 text-sm font-bold text-accent-foreground"
+    >
+      Zaloguj się
+    </Link>
+  );
 }
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
