@@ -122,6 +122,16 @@ async function rpc(client, fn, args) {
   if (error) throw new Error(`${fn}: [${error.code}] ${error.message}`);
   return data;
 }
+// W czasie lekcji (np. próba rano) MOSiR otwiera i wydaje kod tylko awaryjnie, z powodem – jak na scenie.
+async function mosirOps(client, fn, args) {
+  const first = await client.rpc(fn, args);
+  if (first.error?.hint === 'LESSON_IN_PROGRESS') {
+    console.log(`  (trwają lekcje – ${fn} w trybie awaryjnym)`);
+    return rpc(client, fn, { ...args, p_emergency: true, p_reason: args.p_reason ?? 'próba S7' });
+  }
+  if (first.error) throw new Error(`${fn}: [${first.error.code}] ${first.error.message}`);
+  return first.data;
+}
 async function rows(query) {
   const { data, error } = await query;
   if (error) throw new Error(error.message);
@@ -452,10 +462,13 @@ try {
     `alert baterii (${battery.length}) + zadanie serwisu (${tasks.length})`,
   );
   check(
-    Boolean(await rpc(mosir, 'remote_open', { p_device_id: o2lock.id, p_reason: 'próba S7' })),
+    Boolean(await mosirOps(mosir, 'remote_open', { p_device_id: o2lock.id, p_reason: 'próba S7' })),
     'zdalne otwarcie → zdarzenie w logu',
   );
-  const [service] = await rpc(mosir, 'issue_service_code', { p_facility_id: O2, p_minutes: 30 });
+  const [service] = await mosirOps(mosir, 'issue_service_code', {
+    p_facility_id: O2,
+    p_minutes: 30,
+  });
   const sv = await post(
     '/api/simulator/validate',
     { deviceId: o2lock.id, code: service.pin },

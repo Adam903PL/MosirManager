@@ -19,6 +19,11 @@ create function pg_temp.set_clock(p_at timestamptz) returns void language sql as
   update public.settings set value = to_jsonb((p_at - now())::text) where key = 'demo_time_offset';
 $$;
 grant execute on function pg_temp.login(text) to anon, authenticated, service_role;
+-- Wieczór najbliższego poniedziałku: poza czasem szkoły, więc zdalne otwarcie nie wymaga trybu awaryjnego
+-- (ochronę lekcji sprawdza guards.test.sql).
+select set_config('test.t0',
+  ((date_trunc('week', now() at time zone 'Europe/Warsaw') + interval '7 days 18 hours') at time zone 'Europe/Warsaw')::text, true);
+select pg_temp.set_clock(current_setting('test.t0')::timestamptz);
 
 -- ── urządzenia raportują stan ──
 select is(pg_temp.report('dddddddd-0000-4000-8000-000000000021', 15, true), 0::bigint,
@@ -67,7 +72,7 @@ select is((select v.granted from public.validate_access('dddddddd-0000-4000-8000
 select is((select v.granted from public.validate_access('dddddddd-0000-4000-8000-000000000021',
             (select secret from public.device_secrets where device_id = 'dddddddd-0000-4000-8000-000000000021'),
             current_setting('test.service_qr')) v), true, 'w lockoucie działa token QR kodu serwisowego');
-select pg_temp.set_clock(now() + interval '31 minutes');
+select pg_temp.set_clock(current_setting('test.t0')::timestamptz + interval '31 minutes');
 select is((select v.granted from public.validate_access('dddddddd-0000-4000-8000-000000000021',
             (select secret from public.device_secrets where device_id = 'dddddddd-0000-4000-8000-000000000021'),
             current_setting('test.service_pin')) v), false, 'kod serwisowy wygasa po 30 min');
