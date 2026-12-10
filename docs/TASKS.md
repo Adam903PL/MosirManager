@@ -26,6 +26,8 @@
 | D8  | Poprawki audytu DB: lockout/QR, zwroty, horyzont 21 dni, wypełnianie luk i zdejmowanie części blokad z ochroną planu lekcji, niezależne testy | S2 S3 S6 | Codex (task_667a106553c7) | ✅ 151 testów pgTAP; migracje na main i Cloud; CI zielone |
 
 ## Web A (Codex)
+Zdejmowanie blokad `/school` (audyt): Codex Web A – ✅ dialog i server action `remove_school_block`; grupowanie części, ochrona planu lekcji, test lokalny po `pnpm db:reset` jako dyrektor A, typecheck, lint i build. Test grupowania: `node --experimental-strip-types --test apps/web/src/app/school/school-blocks.test.mjs`.
+
 
 | #   | Zadanie                                                                               | Scen. | Stan             |
 | --- | ------------------------------------------------------------------------------------- | ----- | ---------------- |

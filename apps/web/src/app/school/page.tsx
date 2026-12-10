@@ -8,6 +8,8 @@ import { periodBounds } from '@/lib/booking-format';
 import { monday, shiftDay, warsawDay, warsawInstant } from '@/lib/calendar-time';
 import { cn } from '@/lib/utils';
 import { BlockForm } from './block-form';
+import { BlockList } from './block-list';
+import { groupSchoolBlocks } from './school-blocks';
 
 type SchoolPageProps = {
   searchParams: Promise<{ facility?: string; week?: string }>;
@@ -54,23 +56,43 @@ async function SchoolCalendar({ searchParams }: SchoolPageProps) {
   const days = Array.from({ length: 7 }, (_, index) => shiftDay(week, index));
   const expiry = await db.rpc('expire_pending');
   if (expiry.error) throw new Error('Nie udało się odświeżyć statusów rezerwacji.');
-  const [{ data: entries, error: calendarError }, { data: hours, error: hoursError }] =
-    await Promise.all([
-      db
-        .from('calendar_entries')
-        .select('id, kind, status, period, reason')
-        .eq('facility_id', facility.id)
-        .in('status', ['ACTIVE', 'PENDING', 'PAID'])
-        .overlaps(
-          'period',
-          `[${warsawInstant(week).toISOString()},${warsawInstant(shiftDay(week, 7)).toISOString()})`,
-        ),
-      db
-        .from('operator_hours')
-        .select('weekday, open_time, close_time')
-        .eq('facility_id', facility.id),
-    ]);
-  if (calendarError || hoursError) throw new Error('Nie udało się pobrać kalendarza.');
+  const [
+    { data: entries, error: calendarError },
+    { data: hours, error: hoursError },
+    { data: blocks, error: blocksError },
+  ] = await Promise.all([
+    db
+      .from('calendar_entries')
+      .select('id, kind, status, period, reason')
+      .eq('facility_id', facility.id)
+      .in('status', ['ACTIVE', 'PENDING', 'PAID'])
+      .overlaps(
+        'period',
+        `[${warsawInstant(week).toISOString()},${warsawInstant(shiftDay(week, 7)).toISOString()})`,
+      ),
+    db
+      .from('operator_hours')
+      .select('weekday, open_time, close_time')
+      .eq('facility_id', facility.id),
+    db
+      .from('calendar_entries')
+      .select('id, period, reason, created_by, created_at')
+      .eq('facility_id', facility.id)
+      .eq('kind', 'SCHOOL_BLOCK')
+      .eq('status', 'ACTIVE')
+      .not('created_by', 'is', null),
+  ]);
+  if (calendarError || hoursError || blocksError)
+    throw new Error('Nie udało się pobrać kalendarza.');
+  const removableBlocks = groupSchoolBlocks(
+    (blocks || []).flatMap((block) => {
+      const bounds = periodBounds(block.period);
+      return bounds
+        ? [{ ...block, startsAt: bounds[0].toISOString(), endsAt: bounds[1].toISOString() }]
+        : [];
+    }),
+    now,
+  );
   const href = (day: string) => `/school?facility=${facility.id}&week=${day}`;
   return (
     <section className="flex flex-col gap-6">
@@ -211,6 +233,7 @@ async function SchoolCalendar({ searchParams }: SchoolPageProps) {
         </div>
         <BlockForm key={facility.id} facilityId={facility.id} />
       </div>
+      <BlockList key={facility.id} blocks={removableBlocks} facilityName={facility.name} />
     </section>
   );
 }
