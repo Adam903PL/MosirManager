@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getViewer } from '@/lib/viewer';
+import { homeByRole } from '@/lib/auth-profile';
 import { periodBounds } from '@/lib/booking-format';
 import { monday, shiftDay, warsawDay, warsawInstant } from '@/lib/calendar-time';
 import { cn } from '@/lib/utils';
@@ -22,7 +23,9 @@ export default function SchoolPage(props: SchoolPageProps) {
 
 async function SchoolCalendar({ searchParams }: SchoolPageProps) {
   const viewer = await getViewer();
-  if (!viewer || !['school_admin', 'super_admin'].includes(viewer.role)) redirect('/');
+  if (!viewer || !['school_admin', 'super_admin'].includes(viewer.role)) {
+    redirect(viewer ? homeByRole[viewer.role] : '/login');
+  }
   const query = await searchParams;
   const db = await createClient();
   let facilitiesQuery = db.from('facilities').select('id, name, school_id').order('name');
