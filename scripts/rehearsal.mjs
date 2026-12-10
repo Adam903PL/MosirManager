@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Próba generalna scenariuszy S1, S2, S3, S6, S7 na działającym backendzie (Supabase) i web (Next).
-// Idzie tymi samymi drogami co demo: RPC w bazie + route handlery płatności i symulatora zamków.
+// Idzie tymi samymi drogami co demo: RPC w bazie (także płatność z aplikacji) + route handlery symulatora zamków.
 // Konfiguracja: apps/mobile/.env.local (EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY,
 // EXPO_PUBLIC_WEB_URL) albo te same zmienne w środowisku. Klucze nie są nigdzie wypisywane.
 // Skrypt zmienia dane (rezerwacje, blokady, zdarzenia), a na końcu sprząta: anuluje swoje rezerwacje,
@@ -142,7 +142,11 @@ async function post(route, body, cookie) {
   }
   return { status: res.status, body: json };
 }
-const pay = (paymentId) => post(`/api/payments/${paymentId}/confirm`, {});
+/** Płatność w aplikacji mobilnej (bez bramki): organizator wywołuje `pay_reservation`. */
+async function pay(client, paymentId) {
+  const { data, error } = await client.rpc('pay_reservation', { p_payment_id: paymentId });
+  return { status: error ? null : data?.[0]?.payment_status, error };
+}
 const isFree = (slots, iso) => slots.some((s) => t(s.slot_start) === t(iso));
 
 const mosir = await login('mosir@demo.pl');
@@ -204,11 +208,8 @@ try {
   toCancel.push(r.entry_id);
   const hold = (t(r.expires_at) - t(r.server_now)) / 1000;
   check(Math.abs(hold - 900) < 5, `PENDING z blokadą ${hold} s, kwota ${r.amount_pln} zł`);
-  const paid = await pay(r.payment_id);
-  check(
-    paid.status === 200 && paid.body?.status === 'PAID',
-    `płatność przez web → ${paid.status} ${JSON.stringify(paid.body)}`,
-  );
+  const paid = await pay(jan, r.payment_id);
+  check(paid.status === 'PAID', `płatność w aplikacji → ${paid.status ?? paid.error?.message}`);
   const [cred] = await rows(
     jan
       .from('access_credentials')
@@ -289,10 +290,10 @@ try {
     p_to: at(wednesday, 22),
   });
   check(isFree(back, start), 'slot wrócił do puli');
-  const late = await pay(r.payment_id);
+  const late = await pay(ola, r.payment_id);
   check(
-    late.body?.status !== 'PAID',
-    `spóźniona płatność nie aktywuje rezerwacji → ${JSON.stringify(late.body)}`,
+    late.error?.code === 'P0001',
+    `spóźniona płatność odrzucona: ${late.error?.message ?? late.status}`,
   );
 } catch (e) {
   check(false, `S2 przerwane: ${e.message}`);
@@ -310,7 +311,7 @@ try {
     p_people: 12,
   });
   toCancel.push(r.entry_id);
-  check((await pay(r.payment_id)).body?.status === 'PAID', 'rezerwacja Jana opłacona');
+  check((await pay(jan, r.payment_id)).status === 'PAID', 'rezerwacja Jana opłacona');
   const preview = await rpc(dyr, 'preview_school_block', {
     p_facility_id: H,
     p_start: at(saturday, 14),
