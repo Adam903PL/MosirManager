@@ -81,9 +81,10 @@ export function AcceptInvitation() {
   }
 
   return (
-    <section className="mx-auto flex max-w-md flex-col gap-5 rounded-xl border bg-card p-6">
+    <section className="panel mx-auto my-8 flex max-w-md flex-col gap-6 border-t-4 border-t-primary p-8 shadow-sm">
       <div>
-        <h1 className="text-2xl font-bold">Przyjmij zaproszenie</h1>
+        <p className="eyebrow mb-3">MosirManager / Twoja szkoła</p>
+        <h1 className="text-3xl font-bold">Przyjmij zaproszenie</h1>
         <p className="mt-2 text-sm text-muted-foreground">Ustaw hasło do panelu swojej szkoły.</p>
       </div>
       {error && (
@@ -119,7 +120,7 @@ export function AcceptInvitation() {
                 disabled={busy}
               />
             </Field>
-            <Button type="submit" disabled={busy}>
+            <Button className="h-12 whitespace-normal" type="submit" disabled={busy}>
               {busy ? 'Zapisuję…' : 'Ustaw hasło i przejdź do panelu'}
             </Button>
           </FieldGroup>
