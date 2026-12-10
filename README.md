@@ -48,6 +48,13 @@ supabase db push --linked -p "$MOSIR_CLOUD_DB_PASSWORD"   # migracje do Cloud
 
 Kontrola jakości: `pnpm lint`, `pnpm typecheck`.
 
+### Deploy (Railway)
+
+Web działa na **https://web-production-bde6afe4.up.railway.app** (projekt Railway `mosir-manager`, serwis `web`).
+Railpack instaluje cały workspace i uruchamia główne skrypty `pnpm build` / `pnpm start` (→ `@mosir/web`).
+Zmienne serwisu: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RAILPACK_NODE_VERSION=22`.
+Nowa wersja: `railway up --service web --ci` z katalogu głównego repo.
+
 ## Konta demo
 
 Hasło dla wszystkich kont: `demo1234`.

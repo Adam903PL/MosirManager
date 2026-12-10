@@ -3,6 +3,8 @@
   "private": true,
   "packageManager": "pnpm@12.18.0",
   "scripts": {
+    "build": "pnpm --filter @mosir/web build",
+    "start": "pnpm --filter @mosir/web start",
     "dev:web": "pnpm --filter @mosir/web dev",
     "dev:mobile": "pnpm --filter @mosir/mobile start",
     "lint": "pnpm -r --if-present lint",

@@ -54,7 +54,7 @@
 | # | Zadanie | Kto | Stan |
 |---|---|---|---|
 | X1 | `docs/DECISIONS.md` (podział czasu, kody, awarie, z czego zrezygnowaliśmy) | | |
-| X2 | Web dostępny z telefonu (IP w LAN albo deploy) – potrzebne do `/pay` | | |
+| X2 | Web dostępny z telefonu: Railway https://web-production-bde6afe4.up.railway.app | Claude #1 | ✅ |
 | X3 | README: zrzuty, scenariusze demo krok po kroku | | |
 | X4 | Świeży seed w Cloud przed demo + próba generalna S1→S7 | | |
 | X5 | Speech (problem, rozwiązanie, demo, wartość, następny krok) | | |
