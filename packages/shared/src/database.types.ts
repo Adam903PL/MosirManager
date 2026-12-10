@@ -626,6 +626,11 @@ isOneToOne: false
               "entry_id": string,"payment_status": Database["public"]['Enums']["payment_status"]
             }[]
                            },
+"pilot_report":
+{ Args: { "p_from": string,"p_to": string }; Returns: {
+              "booked_hours": number,"cancelled_reservations": number,"entries": number,"expired_reservations": number,"facility_id": string,"facility_name": string,"facility_type": string,"incidents": number,"offered_hours": number,"paid_reservations": number,"revenue_pln": number,"school_id": string,"school_name": string,"utilization_pct": number
+            }[]
+                           },
 "preview_school_block":
 { Args: { "p_end": string,"p_facility_id": string,"p_start": string }; Returns: {
               "ends_at": string,"entry_id": string,"people_count": number,"starts_at": string,"status": Database["public"]['Enums']["entry_status"]
