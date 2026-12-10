@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { getViewer } from '@/lib/viewer';
 import { homeByRole } from '@/lib/auth-profile';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { IsoModel } from '@/components/iso-model';
 import { LoginForm } from './login-form';
 export default function Login() {
   return (
@@ -32,6 +33,7 @@ async function LoginContent() {
             ich dostępność pod kontrolą.
           </p>
         </div>
+        <IsoModel kind="orlik" className="w-full rounded-xl" />
         <div className="space-y-3 border-t border-current/20 pt-6 text-sm">
           <p>
             <span className="mr-3 font-mono text-accent">01</span>Szkoła ustala swój czas

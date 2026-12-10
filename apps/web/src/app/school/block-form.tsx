@@ -1,4 +1,5 @@
 'use client';
+import { IsoModel } from '@/components/iso-model';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Database } from '@mosir/shared';
@@ -66,7 +67,12 @@ export function BlockForm({ facilityId }: { facilityId: string }) {
   }
   return (
     <details open className="panel">
-      <summary className="cursor-pointer font-semibold">Nowa blokada szkoły</summary>
+      <summary className="cursor-pointer font-semibold">
+        <span className="inline-flex items-center gap-3 align-middle">
+          <span>Nowa blokada szkoły</span>
+          <IsoModel kind="school" className="w-20 shrink-0" />
+        </span>
+      </summary>
       <form
         onSubmit={submit}
         onChange={() => {

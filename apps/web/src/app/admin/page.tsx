@@ -12,7 +12,7 @@ export default function AdminDashboardPage() {
       title="Sterownia obiektów MOSiR"
       subtitle="Obiekty, zamki, alerty i zdarzenia – odświeżanie co 3 s"
     >
-      <Suspense fallback={<p className="text-zinc-500">Sprawdzam uprawnienia…</p>}>
+      <Suspense fallback={<p className="text-muted-foreground">Sprawdzam uprawnienia…</p>}>
         <SuperAdminGate>
           <Dispatcher />
         </SuperAdminGate>

@@ -78,4 +78,4 @@
 | Zadanie | Kto | Stan |
 |---|---|---|
 | Wspólne modele izometryczne i mobile UI | Codex (mobile) | ✅ typecheck, lint, bundle iOS; Expo Web: logowanie, filtr, slot, rezerwacje i bilet; test telefonu do wykonania |
-| Web: tokeny, nagłówek, ekrany demo i modele izometryczne | Codex Web | W trakcie |
+| Web: tokeny, nagłówek, ekrany demo i modele izometryczne | Codex Web | ✅ |

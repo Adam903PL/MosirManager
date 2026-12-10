@@ -28,7 +28,7 @@ async function SessionMenu() {
         <p>{viewer.display_name || viewer.email}</p>
       </div>
       <form action={signOut}>
-        <Button variant="outline" type="submit">
+        <Button className="text-foreground" variant="outline" type="submit">
           Wyloguj
         </Button>
       </form>

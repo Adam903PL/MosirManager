@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import type { Database } from '@mosir/shared';
 import { createClient } from '@/lib/supabase/client';
 import { formatDateTime, formatShort, formatTime } from '@/lib/ops/time';
+import { IsoModel } from '@/components/iso-model';
 import { DemoClock } from './demo-clock';
 import {
   ACCESS_MODE_LABEL,
@@ -220,7 +221,7 @@ export function Dispatcher() {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="space-y-3">
         <DemoClock onChanged={load} />
         <div className="flex flex-col justify-center gap-2">
           {loadError && (
@@ -246,7 +247,7 @@ export function Dispatcher() {
           </h2>
           <span className="status-pill status-neutral">Odświeżanie co 3 sekundy</span>
         </div>
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
           {snapshot.facilities.map((f) => {
             const current = snapshot.reservations.find((r) => r.facility_id === f.id);
             const range = current ? parseRange(current.period) : null;
@@ -257,7 +258,8 @@ export function Dispatcher() {
                 key={f.id}
                 className={`overflow-hidden rounded-xl border bg-card p-4 ${openAlerts ? 'border-destructive' : 'border-border'}`}
               >
-                <div className="flex items-start justify-between gap-2">
+                <IsoModel kind={f.type} className="-mx-4 -mt-4 mb-4 w-[calc(100%+2rem)]" />
+                <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h3 className="font-semibold">{f.name}</h3>
                     <p className="text-xs text-muted-foreground">
@@ -265,7 +267,7 @@ export function Dispatcher() {
                     </p>
                   </div>
                   {openAlerts > 0 && (
-                    <span className="rounded-full status-alert px-2 py-0.5 text-xs font-semibold text-white">
+                    <span className="status-pill status-alert">
                       {openAlerts} {openAlerts === 1 ? 'alert' : 'alerty'}
                     </span>
                   )}
@@ -286,80 +288,92 @@ export function Dispatcher() {
                   )}
                 </p>
 
-                <ul className="mt-3 space-y-1.5">
-                  {f.devices.map((d) => (
-                    <li
-                      key={d.id}
-                      className="flex flex-wrap items-center justify-between gap-2 text-xs"
-                    >
-                      <span className="flex items-center gap-2">
-                        <span
-                          className={`h-2.5 w-2.5 shrink-0 rounded-full ${d.online ? 'bg-primary' : 'bg-destructive'}`}
-                          title={d.online ? 'online' : 'offline'}
-                        />
-                        <span>
-                          {d.name}
-                          <span className="text-muted-foreground">
-                            {' '}
-                            · {DEVICE_KIND_LABEL[d.kind]}
+                <p className="mt-3 text-xs text-muted-foreground">
+                  {f.devices.filter((device) => device.online).length}/{f.devices.length} urządzeń
+                  online
+                  {f.devices.some(
+                    (device) => device.battery_pct !== null && device.battery_pct < 20,
+                  ) && <span className="font-semibold text-destructive"> · Niska bateria</span>}
+                </p>
+                <details className="mt-3 border-t pt-3">
+                  <summary className="cursor-pointer text-xs font-semibold text-primary">
+                    Urządzenia i dostęp
+                  </summary>
+                  <ul className="mt-3 space-y-1.5">
+                    {f.devices.map((d) => (
+                      <li
+                        key={d.id}
+                        className="flex flex-wrap items-center justify-between gap-2 text-xs"
+                      >
+                        <span className="flex items-center gap-2">
+                          <span
+                            className={`h-2.5 w-2.5 shrink-0 rounded-full ${d.online ? 'bg-primary' : 'bg-destructive'}`}
+                            title={d.online ? 'online' : 'offline'}
+                          />
+                          <span>
+                            {d.name}
+                            <span className="text-muted-foreground">
+                              {' '}
+                              · {DEVICE_KIND_LABEL[d.kind]}
+                            </span>
+                            {!d.online && (
+                              <span className="font-semibold text-destructive"> · offline</span>
+                            )}
                           </span>
-                          {!d.online && (
-                            <span className="font-semibold text-destructive"> · offline</span>
+                        </span>
+                        <span className="flex items-center gap-2">
+                          {d.battery_pct !== null && (
+                            <span
+                              className={`font-mono text-xs ${d.battery_pct < 20 ? 'font-bold text-destructive' : 'text-muted-foreground'}`}
+                            >
+                              {d.battery_pct}%
+                            </span>
+                          )}
+                          {LOCK_KINDS.has(d.kind) && (
+                            <button
+                              type="button"
+                              disabled={busyKey !== null}
+                              onClick={() => void remoteOpen(d.id, d.name)}
+                              className="ops-button"
+                            >
+                              Otwórz zdalnie
+                            </button>
                           )}
                         </span>
-                      </span>
-                      <span className="flex items-center gap-2">
-                        {d.battery_pct !== null && (
-                          <span
-                            className={`font-mono text-xs ${d.battery_pct < 20 ? 'font-bold text-destructive' : 'text-muted-foreground'}`}
-                          >
-                            {d.battery_pct}%
-                          </span>
-                        )}
-                        {LOCK_KINDS.has(d.kind) && (
-                          <button
-                            type="button"
-                            disabled={busyKey !== null}
-                            onClick={() => void remoteOpen(d.id, d.name)}
-                            className="ops-button"
-                          >
-                            Otwórz zdalnie
-                          </button>
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                  {f.devices.length === 0 && (
-                    <li className="text-sm text-muted-foreground">Brak urządzeń.</li>
-                  )}
-                </ul>
+                      </li>
+                    ))}
+                    {f.devices.length === 0 && (
+                      <li className="text-sm text-muted-foreground">Brak urządzeń.</li>
+                    )}
+                  </ul>
 
-                <div className="mt-3 border-t border-border pt-3">
-                  <button
-                    type="button"
-                    disabled={busyKey !== null}
-                    onClick={() => void issueServiceCode(f)}
-                    className="ops-primary w-full"
-                  >
-                    Wydaj kod serwisowy (30 min)
-                  </button>
-                  {code && (
-                    <div className="mt-2 rounded-md status-pending p-2 text-xs">
-                      <p>
-                        PIN:{' '}
-                        <span className="font-mono text-base font-bold tracking-widest">
-                          {code.pin}
-                        </span>
-                      </p>
-                      <p className="break-all">
-                        Token QR: <span className="font-mono">{code.qr_token}</span>
-                      </p>
-                      <p className="text-muted-foreground">
-                        Ważny do {formatDateTime(code.valid_to)}
-                      </p>
-                    </div>
-                  )}
-                </div>
+                  <div className="mt-3 border-t border-border pt-3">
+                    <button
+                      type="button"
+                      disabled={busyKey !== null}
+                      onClick={() => void issueServiceCode(f)}
+                      className="ops-primary w-full"
+                    >
+                      Wydaj kod serwisowy (30 min)
+                    </button>
+                    {code && (
+                      <div className="mt-2 rounded-md status-pending p-2 text-xs">
+                        <p>
+                          PIN:{' '}
+                          <span className="font-mono text-base font-bold tracking-widest">
+                            {code.pin}
+                          </span>
+                        </p>
+                        <p className="break-all">
+                          Token QR: <span className="font-mono">{code.qr_token}</span>
+                        </p>
+                        <p className="text-muted-foreground">
+                          Ważny do {formatDateTime(code.valid_to)}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </details>
               </article>
             );
           })}
@@ -377,7 +391,12 @@ export function Dispatcher() {
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="font-semibold">{EVENT_LABEL[a.type]}</p>
+                    <div className="flex items-center gap-3">
+                      {a.type === 'ALERT_BATTERY' && (
+                        <IsoModel kind="battery" className="w-16 shrink-0" />
+                      )}
+                      <p className="font-semibold">{EVENT_LABEL[a.type]}</p>
+                    </div>
                     <p className="text-muted-foreground">
                       {a.facility?.name}
                       {a.device && ` · ${a.device.name}`} · {formatShort(a.created_at)}

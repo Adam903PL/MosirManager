@@ -68,6 +68,7 @@ export function Simulator() {
             {facilities.map((f) => (
               <li key={f.id}>
                 <button
+                  aria-pressed={f.id === facility?.id}
                   type="button"
                   onClick={() => {
                     setFacilityId(f.id);
@@ -94,6 +95,7 @@ export function Simulator() {
               {facility.devices.map((d) => (
                 <li key={d.id}>
                   <button
+                    aria-pressed={d.id === device?.id}
                     type="button"
                     onClick={() => setDeviceId(d.id)}
                     className={`w-full rounded-md px-3 py-2 text-left text-sm ${

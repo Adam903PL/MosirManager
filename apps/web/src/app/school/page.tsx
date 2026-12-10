@@ -140,7 +140,10 @@ async function SchoolCalendar({ searchParams }: SchoolPageProps) {
               <tbody>
                 {Array.from({ length: 15 }, (_, index) => index + 7).map((hour) => (
                   <tr key={hour}>
-                    <th scope="row" className="border-t p-3 font-normal tabular-nums">
+                    <th
+                      scope="row"
+                      className="whitespace-nowrap border-t p-2 text-xs font-normal tabular-nums"
+                    >
                       {hour}:00–{hour + 1}:00
                     </th>
                     {days.map((day, index) => {
@@ -157,7 +160,7 @@ async function SchoolCalendar({ searchParams }: SchoolPageProps) {
                         operator.open_time <= `${String(hour).padStart(2, '0')}:00:00` &&
                         operator.close_time >= `${String(hour + 1).padStart(2, '0')}:00:00`;
                       return (
-                        <td key={day} className="h-14 border-l border-t p-1 align-top">
+                        <td key={day} className="h-12 border-l border-t p-1 align-top">
                           {matches.length ? (
                             matches.map((entry) => (
                               <div
@@ -181,7 +184,7 @@ async function SchoolCalendar({ searchParams }: SchoolPageProps) {
                                     : entry.status === 'PAID'
                                       ? 'Opłacona'
                                       : 'Oczekuje na płatność'}
-                                {entry.reason && <span className="block">{entry.reason}</span>}
+                                {entry.reason && <span className="sr-only">{entry.reason}</span>}
                               </div>
                             ))
                           ) : (
