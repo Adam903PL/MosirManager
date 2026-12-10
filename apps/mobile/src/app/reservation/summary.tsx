@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Database } from '@mosir/shared';
 
 import { CountdownRing } from '@/components/CountdownRing';
@@ -145,6 +145,7 @@ export default function ReservationSummaryScreen() {
   const [loading, setLoading] = useState(() => buildInitialSummary(params) === null);
   const [paying, setPaying] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [nowTickMs, setNowTickMs] = useState(() => Date.now());
   const expiredCheckedRef = useRef(false);
@@ -154,12 +155,13 @@ export default function ReservationSummaryScreen() {
       const res = await fetchSummaryFromServer(entryId);
       if (res.error) {
         setError(res.error);
-        setSummary(null);
         return null;
       }
       if (res.data) {
         setError(null);
         setSummary(res.data);
+        setNowTickMs(Date.now());
+        expiredCheckedRef.current = res.data.status !== 'PENDING';
         if (res.data.status === 'PAID') {
           router.replace({ pathname: '/reservation/[id]', params: { id: res.data.entryId } });
         }
@@ -171,7 +173,6 @@ export default function ReservationSummaryScreen() {
 
   useEffect(() => {
     if (!params.entryId) return;
-    if (buildInitialSummary(params) !== null) return;
     let active = true;
     void fetchSummaryFromServer(params.entryId).then((res) => {
       if (!active) return;
@@ -189,6 +190,22 @@ export default function ReservationSummaryScreen() {
       active = false;
     };
   }, [params, router]);
+
+  useEffect(() => {
+    if (!params.entryId) return;
+    const interval = setInterval(() => void syncFromServer(params.entryId), 15_000);
+    return () => clearInterval(interval);
+  }, [params.entryId, syncFromServer]);
+
+  const handleRefresh = useCallback(async () => {
+    if (!params.entryId) return;
+    setRefreshing(true);
+    try {
+      await syncFromServer(params.entryId);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [params.entryId, syncFromServer]);
 
   useEffect(() => {
     if (!summary || summary.status !== 'PENDING') return;
@@ -272,10 +289,18 @@ export default function ReservationSummaryScreen() {
     <ScrollView
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
     >
       <Stack.Screen options={{ title: 'Podsumowanie rezerwacji' }} />
 
       {error ? <Banner message={error} tone="danger" /> : null}
+
+      <Button
+        title="Odśwież status"
+        variant="secondary"
+        loading={refreshing}
+        onPress={handleRefresh}
+      />
 
       <Card>
         <View style={styles.topRow}>
