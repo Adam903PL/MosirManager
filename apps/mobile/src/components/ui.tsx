@@ -71,12 +71,14 @@ export function Button({
   const fgMap = {
     primary: theme.primaryText,
     secondary: theme.text,
-    danger: '#FFFFFF',
+    danger: theme.primaryText,
     ghost: theme.primary,
   };
 
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!isDisabled }}
       disabled={isDisabled}
       style={({ pressed }) => [
         styles.button,

@@ -5,14 +5,16 @@ import {
   Pressable,
   RefreshControl,
   StyleSheet,
+  TextInput,
   Text,
   View,
 } from 'react-native';
 import type { Database } from '@mosir/shared';
 
+import { IsoModel } from '@/components/IsoModel';
 import { Badge, Banner, Card, LoadingState, type BadgeTone } from '@/components/ui';
 import { Spacing, useAppTheme } from '@/constants/theme';
-import { accessModeLabel, facilityTypeLabel, formatPln } from '@/lib/format';
+import { facilityTypeLabel, formatPln } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 
 type FacilityRow = Database['public']['Tables']['facilities']['Row'] & {
@@ -34,6 +36,8 @@ export default function FacilitiesScreen() {
   const router = useRouter();
   const theme = useAppTheme();
 
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
   const [facilities, setFacilities] = useState<FacilityRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -88,40 +92,52 @@ export default function FacilitiesScreen() {
     <FlatList
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={styles.listContent}
-      data={facilities}
+      data={facilities.filter(item => (filter === 'all' || item.type === filter) && `${item.name} ${item.schools?.address ?? ''}`.toLocaleLowerCase('pl').includes(query.toLocaleLowerCase('pl')))}
       keyExtractor={(item) => item.id}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={() => void handleRefresh()} />
       }
       ListHeaderComponent={
-        error ? (
-          <View style={styles.headerBanner}>
-            <Banner message={error} tone="danger" />
+        <View style={styles.listHeader}>
+          <Text style={[styles.brand, { color: theme.primary }]}>MosirManager <Text style={styles.city}>/ LUBLIN</Text></Text>
+          <Text style={[styles.kicker, { color: theme.textSecondary }]}>SPORT PO DZWONKU</Text>
+          <Text style={[styles.heading, { color: theme.text }]}>Znajdź obiekt</Text>
+          <Text style={[styles.intro, { color: theme.textSecondary }]}>Cały obiekt dla Twojej ekipy.</Text>
+          <TextInput value={query} onChangeText={setQuery} accessibilityLabel="Szukaj obiektu" placeholder="Szukaj obiektu lub adresu" placeholderTextColor={theme.textMuted}
+            style={[styles.search, { color: theme.text, backgroundColor: theme.surface, borderColor: theme.border }]} />
+          <View style={styles.filters}>
+            {([['all', 'Wszystkie'], ['orlik', 'Orliki'], ['hall', 'Sale'], ['pool', 'Basen']] as const).map(([value, label]) => (
+              <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: filter === value }} onPress={() => setFilter(value)}
+                style={[styles.filter, { backgroundColor: filter === value ? theme.primary : theme.surface, borderColor: theme.border }]}>
+                <Text style={{ color: filter === value ? theme.primaryText : theme.text, fontSize: 13, fontWeight: '700' }}>{label}</Text>
+              </Pressable>
+            ))}
           </View>
-        ) : (
-          <Text style={[styles.intro, { color: theme.textSecondary }]}>
-            Wybierz szkolny obiekt sportowy, sprawdź wolne godziny i zarezerwuj wejście.
-          </Text>
-        )
+          {error ? <Banner message={error} tone="danger" /> : null}
+        </View>
       }
       ListEmptyComponent={
         !error ? (
           <Card>
             <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-              Brak dostępnych obiektów.
+              Brak pasujących obiektów. Zmień wyszukiwanie lub filtr.
             </Text>
           </Card>
         ) : undefined
       }
       renderItem={({ item }) => (
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${item.name}, ${formatPln(item.price_per_hour_pln)} za godzinę. Sprawdź terminy`}
           onPress={() => router.push({ pathname: '/facility/[id]', params: { id: item.id } })}
           style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }]}>
-          <Card>
+          <Card style={styles.facilityCard}>
+            <IsoModel kind={item.type} height={145} />
+            <View style={styles.facilityBody}>
             <View style={styles.cardTop}>
               <View style={styles.badgesRow}>
                 <Badge label={facilityTypeLabel(item.type)} tone="primary" />
-                <Badge label={accessModeLabel(item.access_mode)} tone={accessTone(item.access_mode)} />
+                <Badge label={item.access_mode === 'STAFFED' ? 'Wejście z obsługą' : 'Wejście kodem'} tone={accessTone(item.access_mode)} />
                 {!item.has_locker_room ? <Badge label="bez szatni" tone="neutral" /> : null}
               </View>
               <Text style={[styles.price, { color: theme.primary }]}>
@@ -146,6 +162,7 @@ export default function FacilitiesScreen() {
                 Sprawdź terminy →
               </Text>
             </View>
+            </View>
           </Card>
         </Pressable>
       )}
@@ -154,6 +171,16 @@ export default function FacilitiesScreen() {
 }
 
 const styles = StyleSheet.create({
+  listHeader: { gap: 10, paddingVertical: 8 },
+  brand: { fontSize: 21, fontWeight: '900', letterSpacing: -0.8 },
+  city: { fontSize: 12, letterSpacing: 1 },
+  kicker: { fontSize: 12, fontWeight: '700', letterSpacing: 1.5, marginTop: 16 },
+  heading: { fontSize: 34, fontWeight: '800', letterSpacing: -1.5 },
+  search: { borderWidth: 1, borderRadius: 10, padding: 14, fontSize: 16, minHeight: 48 },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  filter: { paddingHorizontal: 12, minHeight: 44, justifyContent: 'center', borderWidth: 1, borderRadius: 8 },
+  facilityCard: { padding: 0, overflow: 'hidden', gap: 0 },
+  facilityBody: { padding: 14, gap: 9 },
   listContent: {
     padding: Spacing.lg,
     gap: Spacing.md,
