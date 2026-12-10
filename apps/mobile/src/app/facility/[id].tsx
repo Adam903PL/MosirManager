@@ -61,7 +61,10 @@ function accessTone(mode: FacilityDetail['access_mode']): BadgeTone {
   }
 }
 
-async function fetchFacilityScreenData(facilityId: string): Promise<LoadedFacilityData> {
+async function fetchFacilityScreenData(
+  facilityId: string,
+  weekIndex: number,
+): Promise<LoadedFacilityData> {
   const [facilityRes, pathRes, nowRes] = await Promise.all([
     supabase
       .from('facilities')
@@ -100,8 +103,10 @@ async function fetchFacilityScreenData(facilityId: string): Promise<LoadedFacili
     };
   }
   const serverNow = parsePgTimestamp(nowRes.data);
-  const fromIso = serverNow.toISOString();
-  const toIso = new Date(serverNow.getTime() + 7 * 24 * 3600 * 1000).toISOString();
+  const fromIso = new Date(serverNow.getTime() + weekIndex * 7 * 24 * 3600 * 1000).toISOString();
+  const toIso = new Date(
+    serverNow.getTime() + (weekIndex + 1) * 7 * 24 * 3600 * 1000,
+  ).toISOString();
 
   const availRes = await supabase.rpc('get_availability', {
     p_facility_id: facilityId,
@@ -166,6 +171,7 @@ export default function FacilityDetailScreen() {
   const [facility, setFacility] = useState<FacilityDetail | null>(null);
   const [accessPath, setAccessPath] = useState<AccessPathItem[]>([]);
   const [dayGroups, setDayGroups] = useState<DayGroup[]>([]);
+  const [weekIndex, setWeekIndex] = useState(0);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<SlotItem | null>(null);
   const [hours, setHours] = useState(1);
@@ -189,7 +195,7 @@ export default function FacilityDetailScreen() {
   useEffect(() => {
     if (!id) return;
     let active = true;
-    void fetchFacilityScreenData(id).then((res) => {
+    void fetchFacilityScreenData(id, weekIndex).then((res) => {
       if (!active) return;
       applyLoaded(res);
       setLoading(false);
@@ -197,15 +203,22 @@ export default function FacilityDetailScreen() {
     return () => {
       active = false;
     };
-  }, [id, applyLoaded]);
+  }, [id, weekIndex, applyLoaded]);
+
+  const selectWeek = (week: number) => {
+    setLoading(true);
+    setSelectedDay(null);
+    setSelectedSlot(null);
+    setWeekIndex(week);
+  };
 
   const handleRefresh = useCallback(async () => {
     if (!id) return;
     setRefreshing(true);
-    const res = await fetchFacilityScreenData(id);
+    const res = await fetchFacilityScreenData(id, weekIndex);
     applyLoaded(res);
     setRefreshing(false);
-  }, [id, applyLoaded]);
+  }, [id, weekIndex, applyLoaded]);
 
   // Zbiór startów wolnych slotów w ms – pozwala sprawdzić ciągłość 2h i 3h (nawet przy zmianie czasu DST).
   const availableStartSet = new Set<number>();
@@ -255,7 +268,7 @@ export default function FacilityDetailScreen() {
     if (rpcError) {
       setBookingError(rpcError.message);
       // Odśwież wolne sloty, bo termin mógł zostać właśnie zajęty przez kogoś innego.
-      const fresh = await fetchFacilityScreenData(id);
+      const fresh = await fetchFacilityScreenData(id, weekIndex);
       applyLoaded(fresh);
       setSelectedSlot(null);
       return;
@@ -400,6 +413,27 @@ export default function FacilityDetailScreen() {
                 Pokazujemy wyłącznie wolne godziny. Czas lokalny: Lublin.
               </Text>
 
+              <View style={styles.badgesRow}>
+                <Button
+                  title="Poprzedni tydzień"
+                  variant="secondary"
+                  disabled={weekIndex === 0}
+                  onPress={() => selectWeek(weekIndex - 1)}
+                />
+                <Button
+                  title="Następny tydzień"
+                  variant="secondary"
+                  disabled={weekIndex === 2}
+                  onPress={() => selectWeek(weekIndex + 1)}
+                />
+              </View>
+              <Text
+                accessibilityLiveRegion="polite"
+                style={[styles.mutedText, { color: theme.textSecondary }]}
+              >
+                Tydzień {weekIndex + 1} z 3 · rezerwacje do 21 dni do przodu
+              </Text>
+
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -464,7 +498,7 @@ export default function FacilityDetailScreen() {
               {dayGroups.length === 0 ? (
                 <Card>
                   <Text style={[styles.mutedText, { color: theme.textSecondary }]}>
-                    Brak wolnych terminów w najbliższych 7 dniach.
+                    Brak wolnych terminów w wybranym tygodniu.
                   </Text>
                 </Card>
               ) : (
