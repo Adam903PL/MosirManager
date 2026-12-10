@@ -27,19 +27,27 @@ export default async function PaymentPage({ params }: { params: Promise<{ id: st
     REFUNDED: 'Rezerwacja wygasła, płatność zwrócona',
   };
   return (
-    <Card className="mx-auto max-w-lg">
-      <CardHeader>
-        <CardTitle>Płatność za rezerwację</CardTitle>
-        <CardDescription>Demonstracyjna bramka MOSiR – bez pobierania pieniędzy.</CardDescription>
+    <Card className="mx-auto my-6 max-w-lg gap-6 rounded-2xl pt-0 shadow-sm">
+      <CardHeader className="deskhead gap-3 p-6">
+        <span className="status-pill w-fit bg-accent text-accent-foreground">
+          Bramka demonstracyjna
+        </span>
+        <CardTitle className="text-2xl font-bold">Płatność za rezerwację</CardTitle>
+        <CardDescription className="text-primary-foreground">
+          Demonstracyjna bramka MOSiR – bez pobierania pieniędzy.
+        </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-5">
+      <CardContent className="flex flex-col gap-5 px-6 pb-3">
         <h1 className="text-xl font-semibold">{entry?.facilities?.name || 'Rezerwacja obiektu'}</h1>
         {period && (
           <p>
             {warsawDate(period[0])} – {warsawDate(period[1])}
           </p>
         )}
-        <p className="text-3xl font-semibold">
+        <p className="border-y border-dashed py-5 text-4xl font-bold tabular-nums">
+          <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Do zapłaty
+          </span>
           {new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' }).format(
             payment.amount_pln,
           )}
@@ -52,7 +60,12 @@ export default async function PaymentPage({ params }: { params: Promise<{ id: st
         {payment.status === 'PENDING' ? (
           <PaymentActions id={id} />
         ) : (
-          <p role="status">{labels[payment.status]}</p>
+          <p
+            role="status"
+            className={`rounded-lg p-4 font-semibold ${payment.status === 'PAID' ? 'status-free' : 'status-pending'}`}
+          >
+            {labels[payment.status]}
+          </p>
         )}
       </CardContent>
     </Card>

@@ -37,11 +37,12 @@ export function PaymentActions({ id }: { id: string }) {
       )}
       {!finished && (
         <div className="flex gap-3">
-          <Button disabled={pending} onClick={pay}>
+          <Button className="h-12 flex-1 text-base" disabled={pending} onClick={pay}>
             {pending ? 'Potwierdzanie…' : 'Zapłać'}
           </Button>
           <Button
             variant="outline"
+            className="h-12"
             disabled={pending}
             onClick={() => {
               setFinished(true);
