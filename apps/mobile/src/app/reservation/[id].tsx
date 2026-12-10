@@ -681,10 +681,7 @@ export default function TicketScreen() {
             </View>
 
             {ticket.facility?.accessMode === 'STAFFED' ? (
-              <Banner
-                message="Obiekt z obsługą – na miejscu obecny jest pracownik lub ratownik."
-                tone="info"
-              />
+              <Banner message="Wejście z obsługą – pokaż ten kod obsłudze." tone="info" />
             ) : null}
 
             <Button title="Udostępnij kod" onPress={() => void handleShare()} />
@@ -702,38 +699,45 @@ export default function TicketScreen() {
         ) : null}
       </Card>
 
-      <Card>
-        <View
-          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
-        >
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Ścieżka wejścia</Text>
-          <IsoModel kind="entry" width={104} height={72} />
-        </View>
-        {ticket.accessPath.length > 0 ? (
-          <View style={styles.pathList}>
-            {ticket.accessPath.map((step) => (
-              <View key={step.id} style={styles.pathRow}>
-                <View style={[styles.stepCircle, { backgroundColor: theme.primarySoft }]}>
-                  <Text style={[styles.stepNum, { color: theme.primary }]}>{step.position}</Text>
-                </View>
-                <View style={styles.pathInfo}>
-                  <Text style={[styles.deviceName, { color: theme.text }]}>{step.name}</Text>
-                  <Text style={[styles.deviceMeta, { color: theme.textMuted }]}>
-                    {deviceKindLabel(step.kind)}
-                    {!step.online ? ' · chwilowo offline' : ''}
-                  </Text>
-                </View>
-              </View>
-            ))}
-          </View>
-        ) : (
+      {ticket.facility?.accessMode === 'STAFFED' ? (
+        <Card>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Wejście z obsługą</Text>
           <Text style={[styles.secondary, { color: theme.textSecondary }]}>
-            {ticket.facility?.accessMode === 'STAFFED'
-              ? 'Wejście odbywa się z udziałem pracownika obiektu.'
-              : 'Brak urządzeń na ścieżce wejścia.'}
+            Pokaż ten kod obsłudze obiektu.
           </Text>
-        )}
-      </Card>
+        </Card>
+      ) : (
+        <Card>
+          <View
+            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+          >
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>Ścieżka wejścia</Text>
+            <IsoModel kind="entry" width={104} height={72} />
+          </View>
+          {ticket.accessPath.length > 0 ? (
+            <View style={styles.pathList}>
+              {ticket.accessPath.map((step) => (
+                <View key={step.id} style={styles.pathRow}>
+                  <View style={[styles.stepCircle, { backgroundColor: theme.primarySoft }]}>
+                    <Text style={[styles.stepNum, { color: theme.primary }]}>{step.position}</Text>
+                  </View>
+                  <View style={styles.pathInfo}>
+                    <Text style={[styles.deviceName, { color: theme.text }]}>{step.name}</Text>
+                    <Text style={[styles.deviceMeta, { color: theme.textMuted }]}>
+                      {deviceKindLabel(step.kind)}
+                      {!step.online ? ' · chwilowo offline' : ''}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text style={[styles.secondary, { color: theme.textSecondary }]}>
+              Brak urządzeń na ścieżce wejścia.
+            </Text>
+          )}
+        </Card>
+      )}
 
       <Text style={[styles.secondary, { color: theme.textSecondary }]}>
         Wyjście jest zawsze wolne. Kod udostępniaj tylko swojej grupie.

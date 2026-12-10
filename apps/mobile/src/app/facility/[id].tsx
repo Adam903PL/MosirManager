@@ -374,10 +374,16 @@ export default function FacilityDetailScreen() {
                   alignItems: 'center',
                 }}
               >
-                <Text style={[styles.sectionTitle, { color: theme.text }]}>Ścieżka wejścia</Text>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                  {facility.access_mode === 'STAFFED' ? 'Wejście z obsługą' : 'Ścieżka wejścia'}
+                </Text>
                 <IsoModel kind="entry" width={90} height={65} />
               </View>
-              {accessPath.length > 0 ? (
+              {facility.access_mode === 'STAFFED' ? (
+                <Text style={[styles.mutedText, { color: theme.textSecondary }]}>
+                  Wejście z obsługą – pokaż kod z biletu obsłudze.
+                </Text>
+              ) : accessPath.length > 0 ? (
                 <View style={styles.pathList}>
                   {accessPath.map((step) => (
                     <View key={step.device.id} style={styles.pathRow}>
@@ -400,9 +406,7 @@ export default function FacilityDetailScreen() {
                 </View>
               ) : (
                 <Text style={[styles.mutedText, { color: theme.textSecondary }]}>
-                  {facility.access_mode === 'STAFFED'
-                    ? 'Obiekt obsługiwany przez pracownika – kod do zamków nie jest wymagany.'
-                    : 'Brak zdefiniowanych urządzeń na ścieżce wejścia.'}
+                  Brak zdefiniowanych urządzeń na ścieżce wejścia.
                 </Text>
               )}
             </Card>
