@@ -2,6 +2,7 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
+  Pressable,
   RefreshControl,
   ScrollView,
   Share,
@@ -22,6 +23,7 @@ import {
   formatDurationUntil,
   formatPinDisplay,
   formatPln,
+  formatWarsawDateHeader,
   formatWarsawDateRange,
   formatWarsawTime,
   parsePgTimestamp,
@@ -34,11 +36,19 @@ type FacilityType = Database['public']['Enums']['facility_type'];
 type AccessMode = Database['public']['Enums']['access_mode'];
 type DeviceKind = Database['public']['Enums']['device_kind'];
 
+type RescheduleOption = {
+  slotStart: string;
+  startDate: Date;
+  endDate: Date;
+  dayLabel: string;
+};
+
 type TicketData = {
   id: string;
   status: EntryStatus;
   startDate: Date | null;
   endDate: Date | null;
+  durationHours: number;
   peopleCount: number;
   facility: {
     id: string;
@@ -65,6 +75,7 @@ type TicketData = {
     kind: DeviceKind;
     online: boolean;
   }[];
+  rescheduleOptions: RescheduleOption[];
   appNowMs: number;
 };
 
@@ -72,6 +83,49 @@ type LoadedTicketResult = {
   ticket: TicketData | null;
   error: string | null;
 };
+
+async function fetchRescheduleOptions(
+  facilityId: string,
+  durationHours: number,
+  appNowDate: Date,
+): Promise<RescheduleOption[]> {
+  const fromIso = appNowDate.toISOString();
+  const toIso = new Date(appNowDate.getTime() + 14 * 24 * 3600 * 1000).toISOString();
+  const { data, error } = await supabase.rpc('get_availability', {
+    p_facility_id: facilityId,
+    p_from: fromIso,
+    p_to: toIso,
+  });
+
+  if (error || !data) return [];
+
+  const parsedSlots = data.map((s) => ({
+    slotStart: s.slot_start,
+    startDate: parsePgTimestamp(s.slot_start),
+  }));
+  const startSet = new Set(parsedSlots.map((s) => s.startDate.getTime()));
+
+  const options: RescheduleOption[] = [];
+  for (const slot of parsedSlots) {
+    const t0 = slot.startDate.getTime();
+    let fits = true;
+    for (let h = 1; h < durationHours; h++) {
+      if (!startSet.has(t0 + h * 3600 * 1000)) {
+        fits = false;
+        break;
+      }
+    }
+    if (!fits) continue;
+    options.push({
+      slotStart: slot.slotStart,
+      startDate: slot.startDate,
+      endDate: new Date(t0 + durationHours * 3600 * 1000),
+      dayLabel: formatWarsawDateHeader(slot.startDate, appNowDate),
+    });
+    if (options.length >= 16) break;
+  }
+  return options;
+}
 
 async function fetchTicketData(entryId: string): Promise<LoadedTicketResult> {
   await supabase.rpc('expire_pending');
@@ -118,13 +172,31 @@ async function fetchTicketData(entryId: string): Promise<LoadedTicketResult> {
     }[] | null;
   };
 
+  const parsedPeriod = parseTstzrange(row.period);
+  const durationHours = parsedPeriod
+    ? Math.max(1, Math.round((parsedPeriod.end.getTime() - parsedPeriod.start.getTime()) / 3600_000))
+    : 1;
+
+  const appNowDate =
+    nowRes.data && typeof nowRes.data === 'string'
+      ? parsePgTimestamp(nowRes.data)
+      : new Date();
+  const appNowMs = appNowDate.getTime();
+
   let accessPath: TicketData['accessPath'] = [];
+  let rescheduleOptions: RescheduleOption[] = [];
+
   if (row.facilities) {
-    const pathRes = await supabase
-      .from('access_paths')
-      .select('position, devices(id, name, kind, online)')
-      .eq('facility_id', row.facilities.id)
-      .order('position', { ascending: true });
+    const [pathRes, options] = await Promise.all([
+      supabase
+        .from('access_paths')
+        .select('position, devices(id, name, kind, online)')
+        .eq('facility_id', row.facilities.id)
+        .order('position', { ascending: true }),
+      row.status === 'TO_RESCHEDULE'
+        ? fetchRescheduleOptions(row.facilities.id, durationHours, appNowDate)
+        : Promise.resolve([]),
+    ]);
 
     const rawPaths = (pathRes.data ?? []) as {
       position: number;
@@ -142,18 +214,13 @@ async function fetchTicketData(entryId: string): Promise<LoadedTicketResult> {
         kind: p.devices.kind,
         online: p.devices.online,
       }));
+    rescheduleOptions = options;
   }
 
-  const parsedPeriod = parseTstzrange(row.period);
   const rawCred =
     row.access_credentials?.find((c) => c.revoked_at === null) ??
     row.access_credentials?.[0] ??
     null;
-
-  const appNowMs =
-    nowRes.data && typeof nowRes.data === 'string'
-      ? parsePgTimestamp(nowRes.data).getTime()
-      : Date.now();
 
   return {
     ticket: {
@@ -161,6 +228,7 @@ async function fetchTicketData(entryId: string): Promise<LoadedTicketResult> {
       status: row.status,
       startDate: parsedPeriod?.start ?? null,
       endDate: parsedPeriod?.end ?? null,
+      durationHours,
       peopleCount: row.people_count ?? 1,
       facility: row.facilities
         ? {
@@ -185,6 +253,7 @@ async function fetchTicketData(entryId: string): Promise<LoadedTicketResult> {
           }
         : null,
       accessPath,
+      rescheduleOptions,
       appNowMs,
     },
     error: null,
@@ -199,8 +268,11 @@ function getValidityState(ticket: TicketData): {
   if (ticket.status !== 'PAID') {
     return {
       label: entryStatusLabel(ticket.status),
-      detail: 'Rezerwacja nie jest aktywna – kod dostępu nie obowiązuje.',
-      tone: ticket.status === 'PENDING' ? 'warning' : 'danger',
+      detail:
+        ticket.status === 'TO_RESCHEDULE'
+          ? 'Szkoła zajęła ten termin. Wybierz nowy termin poniżej albo zwrot pieniędzy.'
+          : 'Rezerwacja nie jest aktywna – kod dostępu nie obowiązuje.',
+      tone: ticket.status === 'PENDING' ? 'warning' : ticket.status === 'REFUNDED' ? 'neutral' : 'danger',
     };
   }
   const cred = ticket.credential;
@@ -243,8 +315,10 @@ export default function TicketScreen() {
   const theme = useAppTheme();
 
   const [ticket, setTicket] = useState<TicketData | null>(null);
+  const [selectedNewStart, setSelectedNewStart] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [resolving, setResolving] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -255,6 +329,7 @@ export default function TicketScreen() {
       void fetchTicketData(id).then((res) => {
         if (!active) return;
         setTicket(res.ticket);
+        setSelectedNewStart(res.ticket?.rescheduleOptions[0]?.slotStart ?? null);
         setError(res.error);
         setLoading(false);
       });
@@ -282,9 +357,75 @@ export default function TicketScreen() {
     setRefreshing(true);
     const res = await fetchTicketData(id);
     setTicket(res.ticket);
+    if (res.ticket?.rescheduleOptions.length) {
+      setSelectedNewStart((prev) =>
+        prev && res.ticket!.rescheduleOptions.some((o) => o.slotStart === prev)
+          ? prev
+          : res.ticket!.rescheduleOptions[0].slotStart,
+      );
+    }
     setError(res.error);
     setRefreshing(false);
   }, [id]);
+
+  const markEntryNotificationsRead = async (entryId: string) => {
+    await supabase
+      .from('notifications')
+      .update({ read_at: new Date().toISOString() })
+      .eq('entry_id', entryId)
+      .is('read_at', null);
+  };
+
+  const handleReschedule = async () => {
+    if (!ticket || !selectedNewStart) return;
+    setError(null);
+    setResolving(true);
+    const { error: rpcError } = await supabase.rpc('resolve_conflict', {
+      p_entry_id: ticket.id,
+      p_new_start: selectedNewStart,
+    });
+    setResolving(false);
+
+    if (rpcError) {
+      setError(rpcError.message);
+      await handleRefresh();
+      return;
+    }
+
+    await markEntryNotificationsRead(ticket.id);
+    await handleRefresh();
+  };
+
+  const handleRefundConflict = () => {
+    if (!ticket) return;
+    Alert.alert(
+      'Zwrócić płatność?',
+      'Rezerwacja otrzyma status „Zwrócona”, a opłata zostanie zwrócona.',
+      [
+        { text: 'Anuluj', style: 'cancel' },
+        {
+          text: 'Tak, chcę zwrot',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              setError(null);
+              setResolving(true);
+              const { error: rpcError } = await supabase.rpc('resolve_conflict', {
+                p_entry_id: ticket.id,
+              });
+              setResolving(false);
+              if (rpcError) {
+                setError(rpcError.message);
+                return;
+              }
+              await markEntryNotificationsRead(ticket.id);
+              await handleRefresh();
+            })();
+          },
+        },
+      ],
+    );
+  };
 
   const handleShare = async () => {
     if (!ticket || !ticket.credential) return;
@@ -354,7 +495,7 @@ export default function TicketScreen() {
       ? ticket.credential
       : null;
   const canCancel =
-    (ticket.status === 'PAID' || ticket.status === 'PENDING' || ticket.status === 'TO_RESCHEDULE') &&
+    (ticket.status === 'PAID' || ticket.status === 'PENDING') &&
     ticket.startDate !== null &&
     ticket.startDate.getTime() > ticket.appNowMs;
 
@@ -410,6 +551,73 @@ export default function TicketScreen() {
           ) : null}
         </View>
       </Card>
+
+      {ticket.status === 'TO_RESCHEDULE' ? (
+        <Card>
+          <Banner
+            message="Kolizja z blokadą szkoły – dotychczasowy kod został unieważniony. Wybierz nowy termin na tym obiekcie lub zwrot pieniędzy."
+            tone="warning"
+          />
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>
+            Proponowane terminy ({ticket.durationHours} godz.)
+          </Text>
+
+          {ticket.rescheduleOptions.length > 0 ? (
+            <View style={styles.optionsList}>
+              {ticket.rescheduleOptions.map((opt, idx) => {
+                const isSelected = selectedNewStart === opt.slotStart;
+                return (
+                  <Pressable
+                    key={opt.slotStart}
+                    onPress={() => setSelectedNewStart(opt.slotStart)}
+                    style={({ pressed }) => [
+                      styles.optionRow,
+                      {
+                        backgroundColor: isSelected ? theme.primarySoft : theme.surfaceMuted,
+                        borderColor: isSelected ? theme.primary : theme.border,
+                        opacity: pressed ? 0.8 : 1,
+                      },
+                    ]}>
+                    <View style={styles.optionInfo}>
+                      <Text style={[styles.optionDay, { color: theme.text }]}>
+                        {opt.dayLabel}
+                        {idx === 0 ? ' (najbliższy wolny)' : ''}
+                      </Text>
+                      <Text style={[styles.optionHours, { color: theme.primary }]}>
+                        {formatWarsawTime(opt.startDate)}–{formatWarsawTime(opt.endDate)}
+                      </Text>
+                    </View>
+                    <Text style={[styles.optionRadio, { color: theme.primary }]}>
+                      {isSelected ? '●' : '○'}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : (
+            <Text style={[styles.secondary, { color: theme.textSecondary }]}>
+              Brak wolnych terminów o tej długości w najbliższych 14 dniach.
+            </Text>
+          )}
+
+          <View style={styles.conflictActions}>
+            {ticket.rescheduleOptions.length > 0 ? (
+              <Button
+                title="Przenieś na wybrany termin"
+                loading={resolving}
+                disabled={!selectedNewStart}
+                onPress={() => void handleReschedule()}
+              />
+            ) : null}
+            <Button
+              title="Chcę zwrot pieniędzy"
+              variant="secondary"
+              loading={resolving}
+              onPress={handleRefundConflict}
+            />
+          </View>
+        </Card>
+      ) : null}
 
       <Card>
         <View style={styles.validityHeader}>
@@ -556,6 +764,37 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 17,
     fontWeight: '700',
+  },
+  optionsList: {
+    gap: Spacing.sm,
+  },
+  optionRow: {
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  optionInfo: {
+    gap: 2,
+  },
+  optionDay: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  optionHours: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  optionRadio: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  conflictActions: {
+    gap: Spacing.sm,
+    marginTop: Spacing.xs,
   },
   codeSection: {
     gap: Spacing.md,

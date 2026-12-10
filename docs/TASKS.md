@@ -48,7 +48,7 @@
 | M2 | Obiekt: opis, cena, ścieżka wejścia, tydzień wolnych slotów (`get_availability`) | S1 | ✅ |
 | M3 | Rezerwacja (godziny, osoby) → podsumowanie z timerem 15:00 z serwera → „Zapłać” (`/pay/[id]` w WebBrowser) → odświeżenie statusu | S1 S2 | ✅ |
 | M4 | Bilet: PIN + QR, ważność („aktywny za 2 h” / „aktywny” / „wygasł”), ścieżka wejścia, „Udostępnij” | S1 | ✅ |
-| M5 | Moje rezerwacje + powiadomienia o kolizji → „przenieś” / „zwrot” (po D4) | S3 | |
+| M5 | Moje rezerwacje + powiadomienia o kolizji → „przenieś” / „zwrot” (po D4) | S3 | ✅ |
 
 ## Dokumentacja i demo
 | # | Zadanie | Kto | Stan |
