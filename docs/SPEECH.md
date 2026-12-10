@@ -61,6 +61,7 @@ Dyrektor widzi tę interwencję na czerwono w swoim panelu. Dotyczy to także wy
 ### 8. Raport dla gminy i wartość
 
 Raport pokazuje godziny udostępnione i zarezerwowane, wykorzystanie, przychód i incydenty.
+Na czterech tygodniach danych demonstracyjnych wykorzystanie popołudni to około trzydziestu sześciu procent.
 Możemy wyeksportować CSV albo go wydrukować. Cel pilotażu to wzrost wykorzystania o pięćdziesiąt procent:
 przy założonej bazie trzydziestu procent cel wynosi czterdzieści pięć. Bazę trzeba potwierdzić z gminą;
 nie przedstawiamy jej jako zmierzonego wyniku.

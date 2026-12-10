@@ -57,6 +57,8 @@ flowchart LR
   Raport pokazuje też przychód, opłacone/anulowane/wygasłe rezerwacje, otwarcia kodem i incydenty (alerty).
   Cel +50% oznacza bazę × 1,5: seed 30% → cel 45%. Baza jest założeniem do potwierdzenia z gminą,
   nie wynikiem pomiaru. Dyrektor ma raport swoich obiektów w `/school`; salda są w `/admin/salda`.
+  Seed ma 4 tygodnie historii pilotażu (opłacone godziny i otwarcia kodem, organizator `mieszkancy@demo.pl`,
+  żeby nie zaśmiecać biletów kont z demo): raport „ostatnie 30 dni” pokazuje ok. 36% wobec celu 45%.
 - **Światło S8:** start opłaconej rezerwacji włącza światło, 5 min po końcu ostatniej wyłącza.
   Rezerwacje jedna po drugiej nie gaszą światła. Automatykę woła `expire_pending` (cron co minutę,
   operacje rezerwacji i zegar demo); stan widać na kafelkach i w symulatorze.
