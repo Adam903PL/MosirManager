@@ -1,7 +1,7 @@
 -- S3: szkoła zmienia plan – podgląd kolizji, blokada, przestawienie rezerwacji, rozwiązanie konfliktu.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(20);
 
 create function pg_temp.slot(p_isodow int, p_hour int, p_weeks int default 1) returns timestamptz language sql as $$
   select (((now() at time zone 'Europe/Warsaw')::date
@@ -100,6 +100,14 @@ select results_eq(
   $$select e.status::text, p.status::text from public.calendar_entries e join public.payments p on p.entry_id = e.id
     where e.id = current_setting('test.ola_entry')::uuid$$,
   $$values ('REFUNDED', 'REFUNDED')$$, 'Ola wybiera zwrot pieniędzy');
+
+-- Blokada wstecz nie przestawia rozegranych rezerwacji (brak zwrotu za grę)
+reset role;
+update public.settings set value = to_jsonb((pg_temp.slot(4, 21, 0) - now())::text) where key = 'demo_time_offset';
+select pg_temp.login('dyrektor.a@demo.pl');
+select is((select displaced from public.add_school_block('cccccccc-0000-4000-8000-000000000003',
+            pg_temp.slot(4, 17, 0), pg_temp.slot(4, 22, 0), 'Awaria po meczu', true)),
+          0, 'blokada awaryjna z początkiem w przeszłości nie przestawia rozegranej rezerwacji');
 
 select * from finish();
 rollback;
