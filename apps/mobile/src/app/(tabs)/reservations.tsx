@@ -11,7 +11,7 @@ import {
 import type { Database } from '@mosir/shared';
 
 import { IsoModel } from '@/components/IsoModel';
-import { Badge, Banner, Card, LoadingState, type BadgeTone } from '@/components/ui';
+import { Badge, Banner, Button, Card, LoadingState, type BadgeTone } from '@/components/ui';
 import { Radius, Spacing, useAppTheme } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import {
@@ -95,7 +95,8 @@ async function fetchMyReservations(userId: string): Promise<{
   appNowMs: number;
   error: string | null;
 }> {
-  await supabase.rpc('expire_pending');
+  const expired = await supabase.rpc('expire_pending');
+  if (expired.error) return { rows: [], notifications: [], appNowMs: 0, error: expired.error.message };
 
   const [entriesRes, notifRes, nowRes] = await Promise.all([
     supabase
@@ -115,10 +116,10 @@ async function fetchMyReservations(userId: string): Promise<{
     supabase.rpc('app_now'),
   ]);
 
-  const appNowMs =
-    nowRes.data && typeof nowRes.data === 'string'
-      ? parsePgTimestamp(nowRes.data).getTime()
-      : Date.now();
+  if (notifRes.error || nowRes.error || !nowRes.data || !Number.isFinite(parsePgTimestamp(nowRes.data).getTime())) {
+    return { rows: [], notifications: [], appNowMs: 0, error: notifRes.error?.message ?? nowRes.error?.message ?? 'Nie udało się pobrać czasu serwera. Ponów pobieranie.' };
+  }
+  const appNowMs = parsePgTimestamp(nowRes.data).getTime();
 
   if (entriesRes.error) {
     return {
@@ -164,7 +165,7 @@ export default function ReservationsScreen() {
 
   const [rows, setRows] = useState<ReservationRow[]>([]);
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
-  const [appNowMs, setAppNowMs] = useState(() => Date.now());
+  const [appNowMs, setAppNowMs] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -201,10 +202,14 @@ export default function ReservationsScreen() {
   const handleNotificationPress = async (notif: NotificationRow) => {
     if (!notif.read_at) {
       const readAt = new Date().toISOString();
+      const { error: notificationError } = await supabase.from('notifications').update({ read_at: readAt }).eq('id', notif.id);
+      if (notificationError) {
+        setError(`Nie udało się oznaczyć powiadomienia jako przeczytane: ${notificationError.message}`);
+        return;
+      }
       setNotifications((prev) =>
         prev.map((n) => (n.id === notif.id ? { ...n, read_at: readAt } : n)),
       );
-      await supabase.from('notifications').update({ read_at: readAt }).eq('id', notif.id);
     }
     if (notif.entry_id) {
       router.push({ pathname: '/reservation/[id]', params: { id: notif.entry_id } });
@@ -216,11 +221,15 @@ export default function ReservationsScreen() {
     const unreadIds = notifications.filter((n) => !n.read_at).map((n) => n.id);
     if (unreadIds.length === 0) return;
     const readAt = new Date().toISOString();
-    setNotifications((prev) => prev.map((n) => ({ ...n, read_at: n.read_at ?? readAt })));
-    await supabase
+    const { error: notificationError } = await supabase
       .from('notifications')
       .update({ read_at: readAt })
       .in('id', unreadIds);
+    if (notificationError) {
+      setError(`Nie udało się oznaczyć powiadomień jako przeczytane: ${notificationError.message}`);
+      return;
+    }
+    setNotifications((prev) => prev.map((n) => ({ ...n, read_at: n.read_at ?? readAt })));
   };
 
   if (loading) {
@@ -244,6 +253,7 @@ export default function ReservationsScreen() {
           <Text style={[styles.heading, { color: theme.text }]}>Moje rezerwacje</Text>
           <Text style={[styles.intro, { color: theme.textSecondary }]}>Bilety, płatności i wiadomości w jednym miejscu.</Text>
           {error ? <Banner message={error} tone="danger" /> : null}
+          {error ? <Button title="Ponów" onPress={() => void handleRefresh()} /> : null}
 
           {notifications.length > 0 ? (
             <Card>

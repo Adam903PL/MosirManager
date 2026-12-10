@@ -58,6 +58,7 @@ function buildInitialSummary(params: SummaryParams): SummaryState | null {
   }
   const serverMs = parsePgTimestamp(params.serverNow).getTime();
   const expiresAtMs = parsePgTimestamp(params.expiresAt).getTime();
+  if (!Number.isFinite(serverMs) || !Number.isFinite(expiresAtMs)) return null;
   return {
     entryId: params.entryId,
     paymentId: params.paymentId,
@@ -68,14 +69,15 @@ function buildInitialSummary(params: SummaryParams): SummaryState | null {
     amountPln: Number(params.amountPln) || 0,
     status: 'PENDING',
     expiresAtMs: Number.isNaN(expiresAtMs) ? null : expiresAtMs,
-    clockOffsetMs: Number.isNaN(serverMs) ? 0 : serverMs - Date.now(),
+    clockOffsetMs: serverMs - Date.now(),
   };
 }
 
 async function fetchSummaryFromServer(
   entryId: string,
 ): Promise<{ data: SummaryState | null; error: string | null }> {
-  await supabase.rpc('expire_pending');
+  const expired = await supabase.rpc('expire_pending');
+  if (expired.error) return { data: null, error: expired.error.message };
 
   const [entryRes, nowRes] = await Promise.all([
     supabase
@@ -105,10 +107,10 @@ async function fetchSummaryFromServer(
 
   const parsedPeriod = parseTstzrange(row.period);
   const payment = row.payments?.[0] ?? null;
-  const serverNowMs =
-    nowRes.data && typeof nowRes.data === 'string'
-      ? parsePgTimestamp(nowRes.data).getTime()
-      : Date.now();
+  if (nowRes.error || !nowRes.data || !Number.isFinite(parsePgTimestamp(nowRes.data).getTime())) {
+    return { data: null, error: nowRes.error?.message ?? 'Nie udało się pobrać czasu serwera. Ponów pobieranie.' };
+  }
+  const serverNowMs = parsePgTimestamp(nowRes.data).getTime();
   const expiresAtMs = row.expires_at ? parsePgTimestamp(row.expires_at).getTime() : null;
 
   return {
@@ -146,6 +148,7 @@ export default function ReservationSummaryScreen() {
       const res = await fetchSummaryFromServer(entryId);
       if (res.error) {
         setError(res.error);
+        setSummary(null);
         return null;
       }
       if (res.data) {
@@ -267,6 +270,7 @@ export default function ReservationSummaryScreen() {
       <View style={[styles.emptyContainer, { backgroundColor: theme.background }]}>
         <Stack.Screen options={{ title: 'Podsumowanie' }} />
         {error ? <Banner message={error} tone="danger" /> : null}
+        <Button title="Ponów" onPress={() => void syncFromServer(params.entryId)} />
         <Button title="Wróć do obiektów" onPress={() => router.replace('/')} />
       </View>
     );

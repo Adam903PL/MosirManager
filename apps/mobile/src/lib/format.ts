@@ -75,35 +75,7 @@ export function roleLabel(role: AppRole): string {
   }
 }
 
-/**
- * Normalizuje timestamp z Postgresa (np. "2026-12-10 18:00:00+00") do pełnego ISO 8601,
- * żeby silnik Hermes poprawnie parsował daty na iOS i Androidzie.
- */
-export function parsePgTimestamp(raw: string): Date {
-  const cleaned = raw
-    .trim()
-    .replace(/^"(.*)"$/, '$1')
-    .replace(' ', 'T')
-    .replace(/([+-]\d{2})$/, '$1:00')
-    .replace(/([+-]\d{2})(\d{2})$/, '$1:$2');
-  return new Date(cleaned);
-}
-
-/** Parsuje kolumnę `tstzrange` zwróconą przez PostgREST jako tekst `[start,end)`. */
-export function parseTstzrange(range: unknown): { start: Date; end: Date } | null {
-  if (typeof range !== 'string') return null;
-  const trimmed = range.trim();
-  if (trimmed.length < 5) return null;
-  const inner = trimmed.slice(1, -1);
-  const commaIdx = inner.indexOf(',');
-  if (commaIdx === -1) return null;
-  const startRaw = inner.slice(0, commaIdx);
-  const endRaw = inner.slice(commaIdx + 1);
-  const start = parsePgTimestamp(startRaw);
-  const end = parsePgTimestamp(endRaw);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null;
-  return { start, end };
-}
+export { parsePgTimestamp, parseTstzrange } from '@mosir/shared';
 
 function getWarsawParts(date: Date): {
   year: string;

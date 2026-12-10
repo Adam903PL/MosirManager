@@ -1,12 +1,8 @@
+import { parseTstzrange } from '@mosir/shared';
+
 export function periodBounds(period: unknown): [Date, Date] | null {
-  if (typeof period !== 'string') return null;
-  const parts = period
-    .slice(1, -1)
-    .split(',')
-    .map((part) => new Date(part.replaceAll('"', '')));
-  return parts.length === 2 && parts.every((date) => Number.isFinite(date.getTime()))
-    ? [parts[0], parts[1]]
-    : null;
+  const range = parseTstzrange(period);
+  return range ? [range.start, range.end] : null;
 }
 
 export function warsawDate(date: Date | string) {

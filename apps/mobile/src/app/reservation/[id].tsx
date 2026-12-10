@@ -89,7 +89,7 @@ async function fetchRescheduleOptions(
   facilityId: string,
   durationHours: number,
   appNowDate: Date,
-): Promise<RescheduleOption[]> {
+): Promise<{ options: RescheduleOption[]; error: string | null }> {
   const fromIso = appNowDate.toISOString();
   const toIso = new Date(appNowDate.getTime() + 14 * 24 * 3600 * 1000).toISOString();
   const { data, error } = await supabase.rpc('get_availability', {
@@ -98,7 +98,7 @@ async function fetchRescheduleOptions(
     p_to: toIso,
   });
 
-  if (error || !data) return [];
+  if (error || !data) return { options: [], error: error?.message ?? 'Nie udało się pobrać wolnych terminów.' };
 
   const parsedSlots = data.map((s) => ({
     slotStart: s.slot_start,
@@ -125,11 +125,12 @@ async function fetchRescheduleOptions(
     });
     if (options.length >= 16) break;
   }
-  return options;
+  return { options, error: null };
 }
 
 async function fetchTicketData(entryId: string): Promise<LoadedTicketResult> {
-  await supabase.rpc('expire_pending');
+  const expired = await supabase.rpc('expire_pending');
+  if (expired.error) return { ticket: null, error: expired.error.message };
 
   const [entryRes, nowRes] = await Promise.all([
     supabase
@@ -178,10 +179,10 @@ async function fetchTicketData(entryId: string): Promise<LoadedTicketResult> {
     ? Math.max(1, Math.round((parsedPeriod.end.getTime() - parsedPeriod.start.getTime()) / 3600_000))
     : 1;
 
-  const appNowDate =
-    nowRes.data && typeof nowRes.data === 'string'
-      ? parsePgTimestamp(nowRes.data)
-      : new Date();
+  if (nowRes.error || !nowRes.data || !Number.isFinite(parsePgTimestamp(nowRes.data).getTime())) {
+    return { ticket: null, error: nowRes.error?.message ?? 'Nie udało się pobrać czasu serwera. Ponów pobieranie.' };
+  }
+  const appNowDate = parsePgTimestamp(nowRes.data);
   const appNowMs = appNowDate.getTime();
 
   let accessPath: TicketData['accessPath'] = [];
@@ -196,8 +197,10 @@ async function fetchTicketData(entryId: string): Promise<LoadedTicketResult> {
         .order('position', { ascending: true }),
       row.status === 'TO_RESCHEDULE'
         ? fetchRescheduleOptions(row.facilities.id, durationHours, appNowDate)
-        : Promise.resolve([]),
+        : Promise.resolve({ options: [], error: null }),
     ]);
+
+    if (pathRes.error || options.error) return { ticket: null, error: pathRes.error?.message ?? options.error };
 
     const rawPaths = (pathRes.data ?? []) as {
       position: number;
@@ -215,7 +218,7 @@ async function fetchTicketData(entryId: string): Promise<LoadedTicketResult> {
         kind: p.devices.kind,
         online: p.devices.online,
       }));
-    rescheduleOptions = options;
+    rescheduleOptions = options.options;
   }
 
   const rawCred =
@@ -345,9 +348,8 @@ export default function TicketScreen() {
     if (!id) return;
     const interval = setInterval(() => {
       void fetchTicketData(id).then((res) => {
-        if (res.ticket) {
-          setTicket(res.ticket);
-        }
+        setTicket(res.ticket);
+        setError(res.error);
       });
     }, 15_000);
     return () => clearInterval(interval);
@@ -370,11 +372,12 @@ export default function TicketScreen() {
   }, [id]);
 
   const markEntryNotificationsRead = async (entryId: string) => {
-    await supabase
+    const { error: notificationError } = await supabase
       .from('notifications')
       .update({ read_at: new Date().toISOString() })
       .eq('entry_id', entryId)
       .is('read_at', null);
+    if (notificationError) setError(`Nie udało się oznaczyć powiadomień jako przeczytane: ${notificationError.message}`);
   };
 
   const handleReschedule = async () => {
@@ -485,6 +488,7 @@ export default function TicketScreen() {
       <View style={[styles.emptyWrap, { backgroundColor: theme.background }]}>
         <Stack.Screen options={{ title: 'Bilet wstępu' }} />
         {error ? <Banner message={error} tone="danger" /> : null}
+        <Button title="Ponów" onPress={() => void handleRefresh()} />
         <Button title="Wróć do rezerwacji" onPress={() => router.replace('/(tabs)/reservations')} />
       </View>
     );

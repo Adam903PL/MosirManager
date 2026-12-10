@@ -46,7 +46,6 @@ export function SchoolAdmins() {
         error: true,
         text: error instanceof Error ? error.message : 'Operacja nie powiodła się.',
       });
-      await load().catch(() => undefined);
     } finally {
       setBusy(false);
     }

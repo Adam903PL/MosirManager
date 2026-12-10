@@ -1,3 +1,5 @@
+import { warsawLocalToDate } from '@mosir/shared';
+
 export const warsawDay = (date: Date) =>
   new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'Europe/Warsaw',
@@ -17,24 +19,6 @@ export function monday(day: string) {
   return shiftDay(day, -(weekday === 0 ? 6 : weekday - 1));
 }
 
-// Kalendarz operuje na datach lokalnych, więc offset wyliczamy osobno dla każdego dnia (DST).
 export function warsawInstant(day: string, hour = 0, minute = 0) {
-  const wall = new Date(
-    `${day}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00Z`,
-  ).getTime();
-  let result = wall;
-  for (let i = 0; i < 2; i++) {
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Europe/Warsaw',
-      timeZoneName: 'shortOffset',
-    }).formatToParts(new Date(result));
-    const offset = parts
-      .find((part) => part.type === 'timeZoneName')
-      ?.value.match(/GMT([+-])(\d+)(?::(\d+))?/);
-    const minutes = offset
-      ? (Number(offset[2]) * 60 + Number(offset[3] || 0)) * (offset[1] === '-' ? -1 : 1)
-      : 0;
-    result = wall - minutes * 60_000;
-  }
-  return new Date(result);
+  return warsawLocalToDate(`${day}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
 }

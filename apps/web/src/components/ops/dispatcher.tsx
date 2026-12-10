@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import type { Database } from '@mosir/shared';
+import { parseTstzrange, type Database } from '@mosir/shared';
 import { createClient } from '@/lib/supabase/client';
 import { formatDateTime, formatShort, formatTime } from '@/lib/ops/time';
 import { IsoModel } from '@/components/iso-model';
@@ -74,17 +74,6 @@ const ALERT_EVENTS: ReadonlySet<EventType> = new Set([
   'ALERT_OFFLINE',
 ]);
 const DENIED_EVENTS: ReadonlySet<EventType> = new Set(['WRONG_CODE', 'OPEN_DENIED']);
-
-/** `["2026-12-15 18:00:00+00","2026-12-15 19:00:00+00")` → [start, end] jako ISO. */
-function parseRange(period: unknown): [string, string] | null {
-  if (typeof period !== 'string') return null;
-  const match = /^[[(]"?([^",]+)"?,"?([^",)\]]+)"?[)\]]$/.exec(period);
-  if (!match) return null;
-  // Postgres: „2026-12-15 18:00:00+00” → ISO „2026-12-15T18:00:00+00:00”
-  const toIso = (pg: string) =>
-    new Date(pg.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00')).toISOString();
-  return [toIso(match[1]), toIso(match[2])];
-}
 
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -250,7 +239,7 @@ export function Dispatcher() {
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
           {snapshot.facilities.map((f) => {
             const current = snapshot.reservations.find((r) => r.facility_id === f.id);
-            const range = current ? parseRange(current.period) : null;
+            const range = current ? parseTstzrange(current.period) : null;
             const openAlerts = openAlertsByFacility.get(f.id) ?? 0;
             const code = serviceCodes[f.id];
             return (
@@ -279,7 +268,7 @@ export function Dispatcher() {
                   {current ? (
                     <>
                       <span className="font-semibold">Trwa rezerwacja</span>
-                      {range && ` ${formatTime(range[0])}–${formatTime(range[1])}`}
+                      {range && ` ${formatTime(range.start.toISOString())}–${formatTime(range.end.toISOString())}`}
                       {current.organizer?.display_name && ` · ${current.organizer.display_name}`}
                       {current.people_count ? ` · ${current.people_count} os.` : null}
                     </>

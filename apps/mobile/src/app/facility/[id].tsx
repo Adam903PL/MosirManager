@@ -90,10 +90,10 @@ async function fetchFacilityScreenData(facilityId: string): Promise<LoadedFacili
     return { facility: null, accessPath: [], dayGroups: [], error: 'Nie znaleziono obiektu.' };
   }
 
-  const serverNow =
-    nowRes.data && typeof nowRes.data === 'string'
-      ? parsePgTimestamp(nowRes.data)
-      : new Date();
+  if (pathRes.error || nowRes.error || !nowRes.data || !Number.isFinite(parsePgTimestamp(nowRes.data).getTime())) {
+    return { facility: null, accessPath: [], dayGroups: [], error: pathRes.error?.message ?? nowRes.error?.message ?? 'Nie udało się pobrać czasu serwera. Ponów pobieranie.' };
+  }
+  const serverNow = parsePgTimestamp(nowRes.data);
   const fromIso = serverNow.toISOString();
   const toIso = new Date(serverNow.getTime() + 7 * 24 * 3600 * 1000).toISOString();
 
@@ -297,6 +297,7 @@ export default function FacilityDetailScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={() => void handleRefresh()} />
         }>
         {error ? <Banner message={error} tone="danger" /> : null}
+        {error ? <Button title="Ponów" onPress={() => void handleRefresh()} /> : null}
         {bookingError ? <Banner message={bookingError} tone="danger" /> : null}
 
         {facility ? (

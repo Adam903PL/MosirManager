@@ -1,4 +1,4 @@
-import { TIME_ZONE } from '@mosir/shared';
+import { TIME_ZONE, warsawOffsetMs } from '@mosir/shared';
 
 const dateTimeFormat = new Intl.DateTimeFormat('pl-PL', {
   timeZone: TIME_ZONE,
@@ -41,37 +41,7 @@ export function formatShort(iso: string): string {
   return shortFormat.format(new Date(iso));
 }
 
-/** Przesunięcie strefy Europe/Warsaw względem UTC (w ms) w danej chwili – uwzględnia zmianę czasu. */
-function warsawOffsetMs(instantMs: number): number {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: TIME_ZONE,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).formatToParts(new Date(instantMs));
-  const get = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value);
-  const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
-  return asUtc - Math.floor(instantMs / 1000) * 1000;
-}
-
-/**
- * Zamienia czas ścienny Lublina z `<input type="datetime-local">` („2026-12-19T10:00”) na chwilę w czasie.
- * Liczone w strefie Europe/Warsaw niezależnie od strefy przeglądarki.
- */
-export function warsawLocalToDate(local: string): Date {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(local);
-  if (!match) throw new Error('Podaj datę i godzinę w formacie RRRR-MM-DD GG:MM.');
-  const [, y, mo, d, h, mi] = match.map(Number);
-  const wallAsUtc = Date.UTC(y, mo - 1, d, h, mi);
-  // Dwa przybliżenia wystarczają także w okolicy zmiany czasu (DST).
-  let instant = wallAsUtc - warsawOffsetMs(wallAsUtc);
-  instant = wallAsUtc - warsawOffsetMs(instant);
-  return new Date(instant);
-}
+export { warsawLocalToDate } from '@mosir/shared';
 
 /** Chwila jako wartość `<input type="datetime-local">` w strefie Europe/Warsaw. */
 export function toWarsawLocalInput(iso: string): string {
