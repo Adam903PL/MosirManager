@@ -59,6 +59,12 @@
 | X4 | Świeży seed w Cloud przed demo + próba generalna S1→S7 | | |
 | X5 | Speech (problem, rozwiązanie, demo, wartość, następny krok) | Codex | ✅ |
 
+## Pomysły (po MVP)
+
+| ID | Pomysł | Jak zbudować | Scenariusz |
+|---|---|---|---|
+| P1 | **Awaria obiektu (np. pęknięta rura) → zwrot + alternatywa w okolicy.** Obiekt nagle staje się niedostępny: gracz od razu dostaje zwrot pieniędzy **i** propozycję innego wolnego obiektu tego samego typu w pobliżu, na ten sam termin, z rezerwacją jednym kliknięciem. | Awaria = blokada awaryjna (`add_school_block` / `add_operator_block`) – już przestawia rezerwacje na `TO_RESCHEDULE` z powiadomieniem. Dodać: współrzędne obiektu (`facilities.lat/lng`), RPC `suggest_alternatives(p_entry_id)` → wolne obiekty tego samego typu w tym samym czasie, sortowane po odległości; `resolve_conflict` z opcjonalnym `p_new_facility_id` (przeniesienie na inny obiekt z dopłatą/zwrotem różnicy ceny, nowy kod). W mobile: w powiadomieniu „Zwrot” + lista „W okolicy wolne o tej godzinie”. | S3, „co gdy technologia zawodzi” |
+
 ## Kamienie milowe (11.12 freeze 8:30, repo 10:00)
 - **14:00** – WA1, WA2, M1, M2; DB: D4
 - **18:00** – S1 end-to-end na telefonie (M3, M4, WB1); jeśli mobile nie działa → przepływ w responsywnym Next
