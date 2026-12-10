@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Database } from '@mosir/shared';
 
 import { CountdownRing } from '@/components/CountdownRing';
@@ -15,6 +15,7 @@ import {
   parseTstzrange,
 } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
+import { confirmAction } from '@/lib/confirm';
 
 type EntryStatus = Database['public']['Enums']['entry_status'];
 
@@ -230,27 +231,23 @@ export default function ReservationSummaryScreen() {
 
   const handleCancel = () => {
     if (!summary) return;
-    Alert.alert('Anulować rezerwację?', 'Termin natychmiast wróci do puli wolnych godzin.', [
-      { text: 'Nie', style: 'cancel' },
-      {
-        text: 'Tak, anuluj',
-        style: 'destructive',
-        onPress: () => {
-          void (async () => {
-            setCancelling(true);
-            const { error: cancelError } = await supabase.rpc('cancel_reservation', {
-              p_entry_id: summary.entryId,
-            });
-            setCancelling(false);
-            if (cancelError) {
-              setError(cancelError.message);
-              return;
-            }
-            router.replace('/(tabs)/reservations');
-          })();
-        },
+    confirmAction(
+      'Anulować rezerwację?',
+      'Termin natychmiast wróci do puli wolnych godzin.',
+      'Tak, anuluj',
+      async () => {
+        setCancelling(true);
+        const { error: cancelError } = await supabase.rpc('cancel_reservation', {
+          p_entry_id: summary.entryId,
+        });
+        setCancelling(false);
+        if (cancelError) {
+          setError(cancelError.message);
+          return;
+        }
+        router.replace('/(tabs)/reservations');
       },
-    ]);
+    );
   };
 
   if (loading) {

@@ -1,16 +1,6 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import {
-  Alert,
-  Platform,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { palette, type Database } from '@mosir/shared';
 import { IsoModel } from '@/components/IsoModel';
@@ -32,6 +22,7 @@ import {
   parseTstzrange,
 } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
+import { confirmAction } from '@/lib/confirm';
 
 type EntryStatus = Database['public']['Enums']['entry_status'];
 type FacilityType = Database['public']['Enums']['facility_type'];
@@ -424,32 +415,24 @@ export default function TicketScreen() {
 
   const handleRefundConflict = () => {
     if (!ticket) return;
-    Alert.alert(
+    confirmAction(
       'Zwrócić płatność?',
       'Rezerwacja otrzyma status „Zwrócona”, a opłata zostanie zwrócona.',
-      [
-        { text: 'Anuluj', style: 'cancel' },
-        {
-          text: 'Tak, chcę zwrot',
-          style: 'destructive',
-          onPress: () => {
-            void (async () => {
-              setError(null);
-              setResolving(true);
-              const { error: rpcError } = await supabase.rpc('resolve_conflict', {
-                p_entry_id: ticket.id,
-              });
-              setResolving(false);
-              if (rpcError) {
-                setError(rpcError.message);
-                return;
-              }
-              await markEntryNotificationsRead(ticket.id);
-              await handleRefresh();
-            })();
-          },
-        },
-      ],
+      'Tak, chcę zwrot',
+      async () => {
+        setError(null);
+        setResolving(true);
+        const { error: rpcError } = await supabase.rpc('resolve_conflict', {
+          p_entry_id: ticket.id,
+        });
+        setResolving(false);
+        if (rpcError) {
+          setError(rpcError.message);
+          return;
+        }
+        await markEntryNotificationsRead(ticket.id);
+        await handleRefresh();
+      },
     );
   };
 
@@ -488,14 +471,7 @@ export default function TicketScreen() {
     };
     const title = 'Anulować rezerwację?';
     const message = 'Kod dostępu zostanie unieważniony, a płatność zwrócona.';
-    if (Platform.OS === 'web') {
-      if (window.confirm(`${title}\n${message}`)) void cancel();
-      return;
-    }
-    Alert.alert(title, message, [
-      { text: 'Nie', style: 'cancel' },
-      { text: 'Tak, anuluj', style: 'destructive', onPress: cancel },
-    ]);
+    confirmAction(title, message, 'Tak, anuluj', cancel);
   };
 
   if (loading) {
