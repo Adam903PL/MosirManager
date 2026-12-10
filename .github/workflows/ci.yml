@@ -23,6 +23,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      - run: pnpm test:unit
       - run: pnpm exec prettier --check 'apps/**/*.{ts,tsx,js,mjs,json,css}' 'packages/**/*.{ts,tsx,js,mjs,json,css}'
 
   database:
