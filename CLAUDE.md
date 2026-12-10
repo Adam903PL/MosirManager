@@ -353,7 +353,7 @@ OAuth Google/Apple (następny krok), integracja z ESOK i kołowrotami basenu, Ap
 
 Podział na 3 strumienie po skończeniu migracji: **DB** (RPC, RLS, testy) · **Web** (/admin, /school, /simulator, /pay) · **Mobile**.
 
-### Pierwsze zadanie dla agenta
+### Pierwsze zadanie dla agenta ✅ zrobione (10.12)
 1. Szkielet monorepo wg struktury z sekcji 3 (pnpm workspaces, `.npmrc` z `node-linker=hoisted`, `apps/web` Next.js TS + Tailwind, `apps/mobile` Expo Router TS, `packages/shared`).
 2. `supabase init`, pierwsza migracja: extension `btree_gist`, enumy, tabele z sekcji 4, constraint EXCLUDE, `settings` + `app_now()`.
 3. `seed.sql` z sekcji 8.
@@ -371,4 +371,26 @@ Nie rób UI, dopóki migracja i seed nie przechodzą `supabase db reset`.
 - Logika w RPC Postgresa, nie w API Next – jedno źródło prawdy dla web i mobile.
 - Polling zamiast Realtime (mniej ryzyka na demo).
 - Bez deep linków i bez wysyłki maili (ryzyko na demo).
+- Supabase: **Cloud** (`mosir-manager`, eu-central-1) = wspólny backend aplikacji i demo; **lokalny** (Docker, porty 553xx) = pisanie migracji i testy pgTAP.
+- Klient tylko czyta (RLS); każdy zapis przez RPC `security definer`. Domyślne uprawnienia w `public` są odebrane klientom, więc **każda nowa funkcja RPC potrzebuje jawnego `grant execute`**, a nowa tabela – `enable row level security` i polityk.
+- Sekrety urządzeń w osobnej tabeli `device_secrets` bez polityk RLS (zamiast kolumny w `devices`) – klient API nie odczyta ich nawet przez `select *`.
+- `access_credentials.facility_id` (potrzebne dla kodów SERVICE) + constraint: ten sam PIN nie działa jednocześnie dwa razy na jednym obiekcie.
+- pnpm 12 ignoruje `node-linker` w `.npmrc` → `nodeLinker: hoisted` jest w `pnpm-workspace.yaml`.
+- `packages/shared` konsumowany jako źródło TS (bez builda); Next ma `transpilePackages`.
+- Seed liczy daty względem dnia uruchomienia; rezerwacja Jana pod S3 jest w sobotę **za tydzień** (≥ 72 h → zwykła, nieawaryjna blokada).
 - *(dopisuj kolejne decyzje tutaj)*
+
+---
+
+## 14. Zasady pracy w repo (dla każdego agenta: Claude, Codex, Antigravity)
+
+- `AGENTS.md` to symlink do tego pliku. W `apps/web/AGENTS.md` i `apps/mobile/AGENTS.md` są wskazówki frameworków
+  (Next 16 i Expo SDK 58 różnią się od danych treningowych – czytaj dokumentację z `node_modules`/docs.expo.dev).
+- **Migracje:** nowy plik w `supabase/migrations/` (nigdy nie edytuj już wypchniętego) → `pnpm db:reset` → `pnpm test` →
+  `pnpm db:types` → commit. Do Cloud wypycha **tylko strumień DB** (`supabase db push --linked`), żeby nie było konfliktów.
+- Po zmianie schematu zawsze `pnpm db:types` – web i mobile importują typ `Database` z `@mosir/shared`.
+- Klienci Supabase: web `apps/web/src/lib/supabase/{client,server,admin}.ts`, mobile `apps/mobile/src/lib/supabase.ts`.
+  `admin.ts` (service role) tylko w route handlerach, które same sprawdzają uprawnienia.
+- Sekrety tylko w `.env.local` (ignorowane przez git); wzór w `.env.example`.
+- Przed commitem: `pnpm typecheck && pnpm lint`. Commit = jedna rzecz, prefiks `feat:/fix:/chore:/docs:/test:`.
+- Każdą istotną pomyłkę AI i to, jak ją wykryliśmy, dopisz do `docs/AI_LOG.md` (jury o to pyta).
