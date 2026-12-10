@@ -6,7 +6,13 @@ import { DemoClock } from './demo-clock';
 import { DEVICE_KIND_LABEL, fetchFacilities, type OpsDevice, type OpsFacility } from './facilities';
 import { usePolling } from './use-polling';
 
-type AccessResult = { granted: boolean; reason: string; code: string; deviceName: string; attempt: number };
+type AccessResult = {
+  granted: boolean;
+  reason: string;
+  code: string;
+  deviceName: string;
+  attempt: number;
+};
 
 const PIN_LENGTH = 6;
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'] as const;
@@ -53,9 +59,11 @@ export function Simulator() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
-      <aside className="space-y-4">
+      <aside className="panel space-y-6 self-start">
         <div>
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-500">Obiekt</h2>
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+            Obiekt
+          </h2>
           <ul className="space-y-1">
             {facilities.map((f) => (
               <li key={f.id}>
@@ -66,7 +74,9 @@ export function Simulator() {
                     setDeviceId(null);
                   }}
                   className={`w-full rounded-md px-3 py-2 text-left text-sm ${
-                    f.id === facility?.id ? 'bg-zinc-900 text-white' : 'bg-white hover:bg-zinc-100'
+                    f.id === facility?.id
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-card hover:bg-accent hover:text-accent-foreground'
                   }`}
                 >
                   {f.name}
@@ -77,7 +87,9 @@ export function Simulator() {
         </div>
         {facility && (
           <div>
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-500">Urządzenie</h2>
+            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+              Urządzenie
+            </h2>
             <ul className="space-y-1">
               {facility.devices.map((d) => (
                 <li key={d.id}>
@@ -85,14 +97,16 @@ export function Simulator() {
                     type="button"
                     onClick={() => setDeviceId(d.id)}
                     className={`w-full rounded-md px-3 py-2 text-left text-sm ${
-                      d.id === device?.id ? 'bg-zinc-900 text-white' : 'bg-white hover:bg-zinc-100'
+                      d.id === device?.id
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-card hover:bg-accent hover:text-accent-foreground'
                     }`}
                   >
                     <span className="font-medium">
                       {d.pathPosition !== null && `${d.pathPosition}. `}
                       {d.name}
                     </span>
-                    <span className="block text-xs opacity-70">
+                    <span className="block text-xs opacity-100">
                       {DEVICE_KIND_LABEL[d.kind]}
                       {d.pathPosition === null && ' · poza ścieżką'}
                       {!d.online && ' · offline'}
@@ -101,11 +115,13 @@ export function Simulator() {
                   </button>
                 </li>
               ))}
-              {facility.devices.length === 0 && <li className="text-sm text-zinc-500">Brak urządzeń.</li>}
+              {facility.devices.length === 0 && (
+                <li className="text-sm text-muted-foreground">Brak urządzeń.</li>
+              )}
             </ul>
           </div>
         )}
-        {loadError && <p className="text-sm text-red-700">{loadError}</p>}
+        {loadError && <p className="text-sm text-destructive">{loadError}</p>}
       </aside>
 
       <div className="space-y-6">
@@ -116,7 +132,7 @@ export function Simulator() {
             <DeviceStatusPanel key={`status-${device.id}`} device={device} onReported={load} />
           </>
         ) : (
-          <p className="text-zinc-500">Wybierz obiekt i urządzenie.</p>
+          <p className="text-muted-foreground">Wybierz obiekt i urządzenie.</p>
         )}
       </div>
     </div>
@@ -138,7 +154,12 @@ function LockPanel({ device, facilityName }: { device: OpsDevice; facilityName: 
         deviceId: device.id,
         code,
       });
-      setResult((prev) => ({ ...res, code, deviceName: device.name, attempt: (prev?.attempt ?? 0) + 1 }));
+      setResult((prev) => ({
+        ...res,
+        code,
+        deviceName: device.name,
+        attempt: (prev?.attempt ?? 0) + 1,
+      }));
     } catch (e) {
       setResult(null);
       setError(e instanceof Error ? e.message : String(e));
@@ -158,15 +179,26 @@ function LockPanel({ device, facilityName }: { device: OpsDevice; facilityName: 
   }
 
   return (
-    <section className="rounded-xl border border-zinc-200 bg-white p-5">
+    <section className="panel">
       <h2 className="text-lg font-semibold">
-        {device.name} <span className="font-normal text-zinc-500">· {facilityName}</span>
+        {device.name} <span className="font-normal text-muted-foreground">· {facilityName}</span>
       </h2>
       <div className="mt-4 grid gap-6 md:grid-cols-2">
-        <div>
-          <p className="text-sm font-medium text-zinc-600">Klawiatura PIN</p>
+        <div className="rounded-2xl bg-[var(--mm-nightPanel)] p-5 text-primary-foreground shadow-sm">
+          <div className="flex items-center justify-between gap-3">
+            <p className="font-mono text-xs font-semibold uppercase tracking-widest">
+              Czytnik / PIN
+            </p>
+            <span role="status" className="flex items-center gap-2 text-xs">
+              <span
+                aria-hidden="true"
+                className={`h-3 w-3 rounded-full ring-4 ring-current/15 ${busy || !result ? 'bg-border text-border' : result.granted ? 'bg-[var(--status-free-bg)] text-[var(--status-free-bg)]' : 'bg-[var(--status-alert-bg)] text-[var(--status-alert-bg)]'}`}
+              />
+              {busy ? 'Sprawdzanie' : result ? (result.granted ? 'Otwarte' : 'Odmowa') : 'Gotowy'}
+            </span>
+          </div>
           <div
-            className="mt-2 flex h-14 items-center justify-center gap-3 rounded-lg bg-zinc-900 font-mono text-3xl text-white"
+            className="mt-4 flex h-20 items-center justify-center gap-3 rounded-xl border border-current/20 bg-[var(--mm-night)] font-mono text-3xl text-[var(--mm-accent)]"
             aria-label="Wpisany PIN"
           >
             {Array.from({ length: PIN_LENGTH }, (_, i) => (
@@ -180,7 +212,8 @@ function LockPanel({ device, facilityName }: { device: OpsDevice; facilityName: 
                 type="button"
                 disabled={busy}
                 onClick={() => press(key)}
-                className="h-12 rounded-lg bg-zinc-100 text-xl font-semibold hover:bg-zinc-200 disabled:opacity-50"
+                aria-label={key === 'C' ? 'Wyczyść PIN' : key === '⌫' ? 'Usuń ostatnią cyfrę' : key}
+                className="h-14 rounded-lg border-b-4 border-border bg-card text-xl font-semibold text-foreground transition-colors hover:bg-accent active:translate-y-px disabled:opacity-50"
               >
                 {key}
               </button>
@@ -194,7 +227,7 @@ function LockPanel({ device, facilityName }: { device: OpsDevice; facilityName: 
             if (qr.trim()) void submit(qr.trim());
           }}
         >
-          <label htmlFor="qr-token" className="text-sm font-medium text-zinc-600">
+          <label htmlFor="qr-token" className="text-sm font-medium text-muted-foreground">
             Token QR (wklej z biletu)
           </label>
           <textarea
@@ -202,30 +235,27 @@ function LockPanel({ device, facilityName }: { device: OpsDevice; facilityName: 
             value={qr}
             onChange={(e) => setQr(e.target.value)}
             rows={3}
-            className="mt-2 rounded-lg border border-zinc-300 p-2 font-mono text-sm"
+            className="mt-2 rounded-lg border border-border p-2 font-mono text-sm"
             placeholder="np. 3f9a…"
           />
-          <button
-            type="submit"
-            disabled={busy || !qr.trim()}
-            className="mt-2 rounded-lg bg-zinc-900 px-4 py-2 font-medium text-white hover:bg-zinc-700 disabled:opacity-50"
-          >
+          <button type="submit" disabled={busy || !qr.trim()} className="ops-primary mt-3">
             Zbliż kod QR
           </button>
         </form>
       </div>
 
-      {busy && <p className="mt-4 text-sm text-zinc-500">Sprawdzam kod…</p>}
-      {error && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {busy && <p className="mt-4 text-sm text-muted-foreground">Sprawdzam kod…</p>}
+      {error && <p className="mt-4 rounded-lg status-alert p-3 text-sm">{error}</p>}
       {result && !busy && (
         <div
           role="status"
-          className={`mt-4 rounded-xl p-6 text-center text-white ${result.granted ? 'bg-green-600' : 'bg-red-600'}`}
+          className={`mt-4 rounded-xl p-6 text-center ${result.granted ? 'status-free' : 'status-alert'}`}
         >
           <p className="text-3xl font-bold">{result.granted ? 'OTWARTE' : 'ODMOWA'}</p>
           <p className="mt-1 text-lg">{result.reason}</p>
-          <p className="mt-2 text-xs opacity-80">
-            {result.deviceName} · kod {result.code.length > 12 ? `${result.code.slice(0, 8)}…` : result.code} · próba{' '}
+          <p className="mt-2 text-xs opacity-100">
+            {result.deviceName} · kod{' '}
+            {result.code.length > 12 ? `${result.code.slice(0, 8)}…` : result.code} · próba{' '}
             {result.attempt}
           </p>
         </div>
@@ -234,7 +264,13 @@ function LockPanel({ device, facilityName }: { device: OpsDevice; facilityName: 
   );
 }
 
-function DeviceStatusPanel({ device, onReported }: { device: OpsDevice; onReported: () => Promise<void> }) {
+function DeviceStatusPanel({
+  device,
+  onReported,
+}: {
+  device: OpsDevice;
+  onReported: () => Promise<void>;
+}) {
   const [battery, setBattery] = useState(device.battery_pct);
   const [online, setOnline] = useState(device.online);
   const [busy, setBusy] = useState(false);
@@ -244,12 +280,17 @@ function DeviceStatusPanel({ device, onReported }: { device: OpsDevice; onReport
     setBusy(true);
     setMessage(null);
     try {
-      const res = await postJson<{ alerts: { id: string; type: string }[] }>('/api/simulator/status', {
-        deviceId: device.id,
-        batteryPct: battery,
-        online,
-      });
-      const alertLabels = res.alerts.map((a) => (a.type === 'ALERT_BATTERY' ? 'niska bateria' : 'brak połączenia'));
+      const res = await postJson<{ alerts: { id: string; type: string }[] }>(
+        '/api/simulator/status',
+        {
+          deviceId: device.id,
+          batteryPct: battery,
+          online,
+        },
+      );
+      const alertLabels = res.alerts.map((a) =>
+        a.type === 'ALERT_BATTERY' ? 'niska bateria' : 'brak połączenia',
+      );
       setMessage({
         ok: true,
         text: alertLabels.length
@@ -265,7 +306,7 @@ function DeviceStatusPanel({ device, onReported }: { device: OpsDevice; onReport
   }
 
   return (
-    <section className="rounded-xl border border-zinc-200 bg-white p-5">
+    <section className="panel">
       <h2 className="text-lg font-semibold">Stan urządzenia</h2>
       <div className="mt-3 flex flex-wrap items-center gap-6">
         {battery !== null ? (
@@ -277,27 +318,38 @@ function DeviceStatusPanel({ device, onReported }: { device: OpsDevice; onReport
               max={100}
               value={battery}
               onChange={(e) => setBattery(Number(e.target.value))}
-              className="w-48"
+              className="w-40 accent-primary"
             />
-            <span className={`w-12 font-mono font-semibold ${battery < 20 ? 'text-red-600' : ''}`}>{battery}%</span>
+            <span
+              className={`w-12 font-mono font-semibold ${battery < 20 ? 'text-destructive' : ''}`}
+            >
+              {battery}%
+            </span>
           </label>
         ) : (
-          <span className="text-sm text-zinc-500">Urządzenie bez baterii (zasilanie sieciowe).</span>
+          <span className="text-sm text-muted-foreground">
+            Urządzenie bez baterii (zasilanie sieciowe).
+          </span>
         )}
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={online} onChange={(e) => setOnline(e.target.checked)} className="h-4 w-4" />
+          <input
+            type="checkbox"
+            checked={online}
+            onChange={(e) => setOnline(e.target.checked)}
+            role="switch"
+            className="h-5 w-5 accent-primary"
+          />
           Online
         </label>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void report()}
-          className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50"
-        >
+        <button type="button" disabled={busy} onClick={() => void report()} className="ops-primary">
           Wyślij status
         </button>
       </div>
-      {message && <p className={`mt-3 text-sm ${message.ok ? 'text-green-700' : 'text-red-700'}`}>{message.text}</p>}
+      {message && (
+        <p className={`mt-3 text-sm ${message.ok ? 'text-primary' : 'text-destructive'}`}>
+          {message.text}
+        </p>
+      )}
     </section>
   );
 }
