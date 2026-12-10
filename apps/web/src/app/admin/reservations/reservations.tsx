@@ -93,13 +93,13 @@ export function Reservations() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="panel flex flex-wrap items-center gap-3">
         <label htmlFor="reservation-status" className="text-sm font-medium">
           Status rezerwacji
         </label>
         <select
           id="reservation-status"
-          className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
+          className="ops-field"
           value={filter}
           onChange={(event) => {
             setSnapshot(null);
@@ -129,8 +129,8 @@ export function Reservations() {
       {!snapshot && !loadError && <p role="status">Ładowanie rezerwacji…</p>}
       {snapshot?.rows.length === 0 && <p>Brak rezerwacji dla wybranego statusu.</p>}
       {!!snapshot?.rows.length && (
-        <div className="overflow-x-auto rounded-xl border">
-          <table className="w-full text-left text-sm">
+        <div className="overflow-x-auto rounded-xl border bg-card">
+          <table className="w-full min-w-[800px] text-left text-sm">
             <caption className="sr-only">
               Rezerwacje obiektów. Terminy w strefie Europe/Warsaw.
             </caption>
@@ -154,7 +154,7 @@ export function Reservations() {
               {snapshot.rows.map((reservation) => {
                 const bounds = periodBounds(reservation.period);
                 return (
-                  <tr key={reservation.id} className="border-t align-top">
+                  <tr key={reservation.id} className="border-t align-top hover:bg-muted/70">
                     <td className="px-4 py-4">
                       <p className="font-medium">{reservation.facility?.name || 'Obiekt'}</p>
                       <p className="text-muted-foreground">
@@ -176,7 +176,13 @@ export function Reservations() {
                       )}
                     </td>
                     <td className="px-4 py-4">{reservation.people_count ?? '—'}</td>
-                    <td className="px-4 py-4">{labels[reservation.status]}</td>
+                    <td className="px-4 py-4">
+                      <span
+                        className={`status-pill ${reservation.status === 'PAID' ? 'status-paid' : reservation.status === 'PENDING' ? 'status-pending' : reservation.status === 'TO_RESCHEDULE' ? 'status-alert' : 'status-neutral'}`}
+                      >
+                        {labels[reservation.status]}
+                      </span>
+                    </td>
                     <td className="px-4 py-4">
                       {reservation.payments.map((payment, index) => (
                         <p key={index}>
