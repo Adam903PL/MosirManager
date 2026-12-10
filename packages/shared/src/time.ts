@@ -42,8 +42,16 @@ export function warsawOffsetMs(instantMs: number): number {
     minute: '2-digit',
     second: '2-digit',
   }).formatToParts(new Date(instantMs));
-  const get = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value);
-  const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((p) => p.type === type)?.value);
+  const asUtc = Date.UTC(
+    get('year'),
+    get('month') - 1,
+    get('day'),
+    get('hour'),
+    get('minute'),
+    get('second'),
+  );
   return asUtc - Math.floor(instantMs / 1000) * 1000;
 }
 
@@ -54,7 +62,13 @@ export function warsawOffsetMs(instantMs: number): number {
 export function warsawLocalToDate(local: string): Date {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(local);
   if (!match) throw new Error('Podaj datę i godzinę w formacie RRRR-MM-DD GG:MM.');
-  const wallAsUtc = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]));
+  const wallAsUtc = Date.UTC(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3]),
+    Number(match[4]),
+    Number(match[5]),
+  );
   // Dwa przybliżenia wystarczają także w okolicy zmiany czasu (DST).
   let instant = wallAsUtc - warsawOffsetMs(wallAsUtc);
   instant = wallAsUtc - warsawOffsetMs(instant);
@@ -63,4 +77,3 @@ export function warsawLocalToDate(local: string): Date {
   }
   return new Date(instant);
 }
-

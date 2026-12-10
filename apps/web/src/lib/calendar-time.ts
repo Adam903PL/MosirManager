@@ -20,5 +20,7 @@ export function monday(day: string) {
 }
 
 export function warsawInstant(day: string, hour = 0, minute = 0) {
-  return warsawLocalToDate(`${day}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
+  return warsawLocalToDate(
+    `${day}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`,
+  );
 }

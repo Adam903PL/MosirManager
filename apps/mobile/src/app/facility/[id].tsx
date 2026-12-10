@@ -1,13 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MAX_RESERVATION_HOURS, type Database } from '@mosir/shared';
 
 import { IsoModel } from '@/components/IsoModel';
@@ -90,8 +83,21 @@ async function fetchFacilityScreenData(facilityId: string): Promise<LoadedFacili
     return { facility: null, accessPath: [], dayGroups: [], error: 'Nie znaleziono obiektu.' };
   }
 
-  if (pathRes.error || nowRes.error || !nowRes.data || !Number.isFinite(parsePgTimestamp(nowRes.data).getTime())) {
-    return { facility: null, accessPath: [], dayGroups: [], error: pathRes.error?.message ?? nowRes.error?.message ?? 'Nie udało się pobrać czasu serwera. Ponów pobieranie.' };
+  if (
+    pathRes.error ||
+    nowRes.error ||
+    !nowRes.data ||
+    !Number.isFinite(parsePgTimestamp(nowRes.data).getTime())
+  ) {
+    return {
+      facility: null,
+      accessPath: [],
+      dayGroups: [],
+      error:
+        pathRes.error?.message ??
+        nowRes.error?.message ??
+        'Nie udało się pobrać czasu serwera. Ponów pobieranie.',
+    };
   }
   const serverNow = parsePgTimestamp(nowRes.data);
   const fromIso = serverNow.toISOString();
@@ -117,7 +123,9 @@ async function fetchFacilityScreenData(facilityId: string): Promise<LoadedFacili
     devices: AccessPathItem['device'] | null;
   }[];
   const accessPath: AccessPathItem[] = rawPaths
-    .filter((row): row is { position: number; devices: AccessPathItem['device'] } => row.devices !== null)
+    .filter(
+      (row): row is { position: number; devices: AccessPathItem['device'] } => row.devices !== null,
+    )
     .map((row) => ({ position: row.position, device: row.devices }));
 
   const groupsMap = new Map<string, DayGroup>();
@@ -259,9 +267,7 @@ export default function FacilityDetailScreen() {
       return;
     }
 
-    const endIso = new Date(
-      selectedSlot.startDate.getTime() + hours * 3600 * 1000,
-    ).toISOString();
+    const endIso = new Date(selectedSlot.startDate.getTime() + hours * 3600 * 1000).toISOString();
 
     router.push({
       pathname: '/reservation/summary',
@@ -295,7 +301,8 @@ export default function FacilityDetailScreen() {
         ]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={() => void handleRefresh()} />
-        }>
+        }
+      >
         {error ? <Banner message={error} tone="danger" /> : null}
         {error ? <Button title="Ponów" onPress={() => void handleRefresh()} /> : null}
         {bookingError ? <Banner message={bookingError} tone="danger" /> : null}
@@ -305,49 +312,58 @@ export default function FacilityDetailScreen() {
             <Card style={{ padding: 0, overflow: 'hidden' }}>
               <IsoModel kind={facility.type} height={160} />
               <View style={{ padding: Spacing.lg, gap: Spacing.sm }}>
-              <View style={styles.badgesRow}>
-                <Badge label={facilityTypeLabel(facility.type)} tone="primary" />
-                <Badge
-                  label={accessModeLabel(facility.access_mode)}
-                  tone={accessTone(facility.access_mode)}
-                />
-                {!facility.has_locker_room ? <Badge label="bez szatni" tone="neutral" /> : null}
-              </View>
-
-              <Text style={[styles.title, { color: theme.text }]}>{facility.name}</Text>
-
-              {facility.schools ? (
-                <Text style={[styles.schoolText, { color: theme.textSecondary }]}>
-                  {facility.schools.name}
-                  {facility.schools.address ? ` · ${facility.schools.address}` : ''}
-                </Text>
-              ) : null}
-
-              {facility.description ? (
-                <Text style={[styles.description, { color: theme.text }]}>
-                  {facility.description}
-                </Text>
-              ) : null}
-
-              <View style={[styles.factsRow, { borderTopColor: theme.border }]}>
-                <View style={styles.factBox}>
-                  <Text style={[styles.factLabel, { color: theme.textMuted }]}>Cena</Text>
-                  <Text style={[styles.factValue, { color: theme.primary }]}>
-                    {formatPln(facility.price_per_hour_pln)} / godz.
-                  </Text>
+                <View style={styles.badgesRow}>
+                  <Badge label={facilityTypeLabel(facility.type)} tone="primary" />
+                  <Badge
+                    label={accessModeLabel(facility.access_mode)}
+                    tone={accessTone(facility.access_mode)}
+                  />
+                  {!facility.has_locker_room ? <Badge label="bez szatni" tone="neutral" /> : null}
                 </View>
-                <View style={styles.factBox}>
-                  <Text style={[styles.factLabel, { color: theme.textMuted }]}>Pojemność</Text>
-                  <Text style={[styles.factValue, { color: theme.text }]}>
-                    do {facility.capacity} osób
+
+                <Text style={[styles.title, { color: theme.text }]}>{facility.name}</Text>
+
+                {facility.schools ? (
+                  <Text style={[styles.schoolText, { color: theme.textSecondary }]}>
+                    {facility.schools.name}
+                    {facility.schools.address ? ` · ${facility.schools.address}` : ''}
                   </Text>
+                ) : null}
+
+                {facility.description ? (
+                  <Text style={[styles.description, { color: theme.text }]}>
+                    {facility.description}
+                  </Text>
+                ) : null}
+
+                <View style={[styles.factsRow, { borderTopColor: theme.border }]}>
+                  <View style={styles.factBox}>
+                    <Text style={[styles.factLabel, { color: theme.textMuted }]}>Cena</Text>
+                    <Text style={[styles.factValue, { color: theme.primary }]}>
+                      {formatPln(facility.price_per_hour_pln)} / godz.
+                    </Text>
+                  </View>
+                  <View style={styles.factBox}>
+                    <Text style={[styles.factLabel, { color: theme.textMuted }]}>Pojemność</Text>
+                    <Text style={[styles.factValue, { color: theme.text }]}>
+                      do {facility.capacity} osób
+                    </Text>
+                  </View>
                 </View>
-              </View>
               </View>
             </Card>
 
             <Card>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={[styles.sectionTitle, { color: theme.text }]}>Ścieżka wejścia</Text><IsoModel kind="entry" width={90} height={65} /></View>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>Ścieżka wejścia</Text>
+                <IsoModel kind="entry" width={90} height={65} />
+              </View>
               {accessPath.length > 0 ? (
                 <View style={styles.pathList}>
                   {accessPath.map((step) => (
@@ -379,24 +395,72 @@ export default function FacilityDetailScreen() {
             </Card>
 
             <View style={styles.slotsSection}>
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>
-                Wybierz termin
-              </Text>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Wybierz termin</Text>
               <Text style={[styles.mutedText, { color: theme.textSecondary }]}>
                 Pokazujemy wyłącznie wolne godziny. Czas lokalny: Lublin.
               </Text>
 
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                {dayGroups.map(group => {
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 6 }}
+              >
+                {dayGroups.map((group) => {
                   const active = (selectedDay ?? dayGroups[0]?.dateKey) === group.dateKey;
-                  return <Pressable key={group.dateKey} accessibilityRole="button" accessibilityLabel={group.label} accessibilityState={{ selected: active }}
-                    onPress={() => { setSelectedDay(group.dateKey); if (!active) setSelectedSlot(null); }} style={[styles.dayButton, { backgroundColor: active ? theme.primary : theme.surface, borderColor: theme.border }]}>
-                    <Text style={{ color: active ? theme.primaryText : theme.text, fontSize: 12, fontWeight: '600' }}>{group.slots[0].startDate.toLocaleDateString('pl-PL', { timeZone: 'Europe/Warsaw', weekday: 'short' })}</Text>
-                    <Text style={{ color: active ? theme.primaryText : theme.text, fontSize: 20, fontWeight: '800' }}>{Number(group.dateKey.slice(8))}</Text>
-                  </Pressable>;
+                  return (
+                    <Pressable
+                      key={group.dateKey}
+                      accessibilityRole="button"
+                      accessibilityLabel={group.label}
+                      accessibilityState={{ selected: active }}
+                      onPress={() => {
+                        setSelectedDay(group.dateKey);
+                        if (!active) setSelectedSlot(null);
+                      }}
+                      style={[
+                        styles.dayButton,
+                        {
+                          backgroundColor: active ? theme.primary : theme.surface,
+                          borderColor: theme.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: active ? theme.primaryText : theme.text,
+                          fontSize: 12,
+                          fontWeight: '600',
+                        }}
+                      >
+                        {group.slots[0].startDate.toLocaleDateString('pl-PL', {
+                          timeZone: 'Europe/Warsaw',
+                          weekday: 'short',
+                        })}
+                      </Text>
+                      <Text
+                        style={{
+                          color: active ? theme.primaryText : theme.text,
+                          fontSize: 20,
+                          fontWeight: '800',
+                        }}
+                      >
+                        {Number(group.dateKey.slice(8))}
+                      </Text>
+                    </Pressable>
+                  );
                 })}
               </ScrollView>
-              <View style={styles.legend}><View style={[styles.legendDot, { backgroundColor: theme.successSoft, borderColor: theme.success }]} /><Text style={{ fontSize: 12, color: theme.textSecondary }}>Wolne</Text><View style={[styles.legendDot, { backgroundColor: theme.primary }]} /><Text style={{ fontSize: 12, color: theme.textSecondary }}>Wybrane</Text></View>
+              <View style={styles.legend}>
+                <View
+                  style={[
+                    styles.legendDot,
+                    { backgroundColor: theme.successSoft, borderColor: theme.success },
+                  ]}
+                />
+                <Text style={{ fontSize: 12, color: theme.textSecondary }}>Wolne</Text>
+                <View style={[styles.legendDot, { backgroundColor: theme.primary }]} />
+                <Text style={{ fontSize: 12, color: theme.textSecondary }}>Wybrane</Text>
+              </View>
               {dayGroups.length === 0 ? (
                 <Card>
                   <Text style={[styles.mutedText, { color: theme.textSecondary }]}>
@@ -404,40 +468,44 @@ export default function FacilityDetailScreen() {
                   </Text>
                 </Card>
               ) : (
-                dayGroups.filter(group => group.dateKey === (selectedDay ?? dayGroups[0]?.dateKey)).map((group) => (
-                  <Card key={group.dateKey}>
-                    <Text style={[styles.dayHeader, { color: theme.text }]}>{group.label}</Text>
-                    <View style={styles.slotsGrid}>
-                      {group.slots.map((slot) => {
-                        const isSelected = selectedSlot?.slotStart === slot.slotStart;
-                        return (
-                          <Pressable
-                            key={slot.slotStart}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected: isSelected }}
-                            accessibilityLabel={`${formatWarsawTime(slot.startDate)}, wolny termin`}
-                            onPress={() => handleSelectSlot(slot)}
-                            style={({ pressed }) => [
-                              styles.slotPill,
-                              {
-                                backgroundColor: isSelected ? theme.primary : theme.successSoft,
-                                borderColor: isSelected ? theme.primary : theme.border,
-                                opacity: pressed ? 0.8 : 1,
-                              },
-                            ]}>
-                            <Text
-                              style={[
-                                styles.slotText,
-                                { color: isSelected ? theme.primaryText : theme.success },
-                              ]}>
-                              {formatWarsawTime(slot.startDate)}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </Card>
-                ))
+                dayGroups
+                  .filter((group) => group.dateKey === (selectedDay ?? dayGroups[0]?.dateKey))
+                  .map((group) => (
+                    <Card key={group.dateKey}>
+                      <Text style={[styles.dayHeader, { color: theme.text }]}>{group.label}</Text>
+                      <View style={styles.slotsGrid}>
+                        {group.slots.map((slot) => {
+                          const isSelected = selectedSlot?.slotStart === slot.slotStart;
+                          return (
+                            <Pressable
+                              key={slot.slotStart}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected: isSelected }}
+                              accessibilityLabel={`${formatWarsawTime(slot.startDate)}, wolny termin`}
+                              onPress={() => handleSelectSlot(slot)}
+                              style={({ pressed }) => [
+                                styles.slotPill,
+                                {
+                                  backgroundColor: isSelected ? theme.primary : theme.successSoft,
+                                  borderColor: isSelected ? theme.primary : theme.border,
+                                  opacity: pressed ? 0.8 : 1,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.slotText,
+                                  { color: isSelected ? theme.primaryText : theme.success },
+                                ]}
+                              >
+                                {formatWarsawTime(slot.startDate)}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </Card>
+                  ))
               )}
             </View>
           </>
@@ -449,13 +517,12 @@ export default function FacilityDetailScreen() {
           style={[
             styles.bookingBar,
             { backgroundColor: theme.surface, borderTopColor: theme.border },
-          ]}>
+          ]}
+        >
           <View style={styles.bookingHeader}>
             <Text style={[styles.bookingTitle, { color: theme.text }]}>
               Start: {formatWarsawTime(selectedSlot.startDate)}–
-              {formatWarsawTime(
-                new Date(selectedSlot.startDate.getTime() + hours * 3600 * 1000),
-              )}
+              {formatWarsawTime(new Date(selectedSlot.startDate.getTime() + hours * 3600 * 1000))}
             </Text>
             <Text style={[styles.bookingPrice, { color: theme.primary }]}>
               {formatPln(facility.price_per_hour_pln * hours)}
@@ -484,12 +551,14 @@ export default function FacilityDetailScreen() {
                           borderColor: active ? theme.primary : theme.border,
                           opacity: allowed ? 1 : 0.35,
                         },
-                      ]}>
+                      ]}
+                    >
                       <Text
                         style={[
                           styles.hourBtnText,
                           { color: active ? theme.primaryText : theme.text },
-                        ]}>
+                        ]}
+                      >
                         {h}h
                       </Text>
                     </Pressable>
@@ -515,7 +584,8 @@ export default function FacilityDetailScreen() {
                       borderColor: theme.border,
                       opacity: people <= 1 ? 0.4 : 1,
                     },
-                  ]}>
+                  ]}
+                >
                   <Text style={[styles.stepBtnText, { color: theme.text }]}>−</Text>
                 </Pressable>
                 <Text style={[styles.peopleCount, { color: theme.text }]}>{people}</Text>
@@ -531,7 +601,8 @@ export default function FacilityDetailScreen() {
                       borderColor: theme.border,
                       opacity: people >= facility.capacity ? 0.4 : 1,
                     },
-                  ]}>
+                  ]}
+                >
                   <Text style={[styles.stepBtnText, { color: theme.text }]}>+</Text>
                 </Pressable>
               </View>
@@ -550,7 +621,15 @@ export default function FacilityDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  dayButton: { borderWidth: 1, borderRadius: 9, minWidth: 44, paddingHorizontal: 6, minHeight: 58, justifyContent: 'center', alignItems: 'center' },
+  dayButton: {
+    borderWidth: 1,
+    borderRadius: 9,
+    minWidth: 44,
+    paddingHorizontal: 6,
+    minHeight: 58,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   legendDot: { width: 13, height: 13, borderRadius: 3, borderWidth: 1 },
   screen: {

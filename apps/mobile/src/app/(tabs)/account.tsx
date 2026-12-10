@@ -20,7 +20,8 @@ export default function AccountScreen() {
   return (
     <ScrollView
       style={{ backgroundColor: theme.background }}
-      contentContainerStyle={styles.content}>
+      contentContainerStyle={styles.content}
+    >
       <Card>
         <Text style={[styles.sectionTitle, { color: theme.textMuted }]}>Zalogowane konto</Text>
         <Text style={[styles.name, { color: theme.text }]}>

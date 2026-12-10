@@ -82,7 +82,9 @@ async function fetchSummaryFromServer(
   const [entryRes, nowRes] = await Promise.all([
     supabase
       .from('calendar_entries')
-      .select('id, status, period, people_count, expires_at, facilities(name), payments(id, amount_pln, status)')
+      .select(
+        'id, status, period, people_count, expires_at, facilities(name), payments(id, amount_pln, status)',
+      )
       .eq('id', entryId)
       .maybeSingle(),
     supabase.rpc('app_now'),
@@ -108,7 +110,10 @@ async function fetchSummaryFromServer(
   const parsedPeriod = parseTstzrange(row.period);
   const payment = row.payments?.[0] ?? null;
   if (nowRes.error || !nowRes.data || !Number.isFinite(parsePgTimestamp(nowRes.data).getTime())) {
-    return { data: null, error: nowRes.error?.message ?? 'Nie udało się pobrać czasu serwera. Ponów pobieranie.' };
+    return {
+      data: null,
+      error: nowRes.error?.message ?? 'Nie udało się pobrać czasu serwera. Ponów pobieranie.',
+    };
   }
   const serverNowMs = parsePgTimestamp(nowRes.data).getTime();
   const expiresAtMs = row.expires_at ? parsePgTimestamp(row.expires_at).getTime() : null;
@@ -234,31 +239,27 @@ export default function ReservationSummaryScreen() {
 
   const handleCancel = () => {
     if (!summary) return;
-    Alert.alert(
-      'Anulować rezerwację?',
-      'Termin natychmiast wróci do puli wolnych godzin.',
-      [
-        { text: 'Nie', style: 'cancel' },
-        {
-          text: 'Tak, anuluj',
-          style: 'destructive',
-          onPress: () => {
-            void (async () => {
-              setCancelling(true);
-              const { error: cancelError } = await supabase.rpc('cancel_reservation', {
-                p_entry_id: summary.entryId,
-              });
-              setCancelling(false);
-              if (cancelError) {
-                setError(cancelError.message);
-                return;
-              }
-              router.replace('/(tabs)/reservations');
-            })();
-          },
+    Alert.alert('Anulować rezerwację?', 'Termin natychmiast wróci do puli wolnych godzin.', [
+      { text: 'Nie', style: 'cancel' },
+      {
+        text: 'Tak, anuluj',
+        style: 'destructive',
+        onPress: () => {
+          void (async () => {
+            setCancelling(true);
+            const { error: cancelError } = await supabase.rpc('cancel_reservation', {
+              p_entry_id: summary.entryId,
+            });
+            setCancelling(false);
+            if (cancelError) {
+              setError(cancelError.message);
+              return;
+            }
+            router.replace('/(tabs)/reservations');
+          })();
         },
-      ],
-    );
+      },
+    ]);
   };
 
   if (loading) {
@@ -282,7 +283,8 @@ export default function ReservationSummaryScreen() {
   return (
     <ScrollView
       style={{ backgroundColor: theme.background }}
-      contentContainerStyle={styles.content}>
+      contentContainerStyle={styles.content}
+    >
       <Stack.Screen options={{ title: 'Podsumowanie rezerwacji' }} />
 
       {error ? <Banner message={error} tone="danger" /> : null}

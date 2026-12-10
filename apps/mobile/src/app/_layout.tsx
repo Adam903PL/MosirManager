@@ -30,7 +30,8 @@ function RootNavigator() {
         headerStyle: { backgroundColor: theme.surface },
         headerTintColor: theme.text,
         contentStyle: { backgroundColor: theme.background },
-      }}>
+      }}
+    >
       <Stack.Protected guard={!session}>
         <Stack.Screen name="login" options={{ headerShown: false }} />
       </Stack.Protected>
@@ -45,7 +46,6 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
-
   return (
     <ThemeProvider value={DefaultTheme}>
       <AuthProvider>

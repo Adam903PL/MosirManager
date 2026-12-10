@@ -268,7 +268,8 @@ export function Dispatcher() {
                   {current ? (
                     <>
                       <span className="font-semibold">Trwa rezerwacja</span>
-                      {range && ` ${formatTime(range.start.toISOString())}–${formatTime(range.end.toISOString())}`}
+                      {range &&
+                        ` ${formatTime(range.start.toISOString())}–${formatTime(range.end.toISOString())}`}
                       {current.organizer?.display_name && ` · ${current.organizer.display_name}`}
                       {current.people_count ? ` · ${current.people_count} os.` : null}
                     </>

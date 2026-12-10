@@ -22,7 +22,10 @@ export async function prepareDeviceCall<T extends z.ZodType<{ deviceId: string }
 > {
   const supabase = await getSuperAdminClient();
   if (!supabase) {
-    return { ok: false, response: jsonError('Symulator jest dostępny tylko dla MOSiR (super admin).', 403) };
+    return {
+      ok: false,
+      response: jsonError('Symulator jest dostępny tylko dla MOSiR (super admin).', 403),
+    };
   }
 
   const parsed = schema.safeParse(await request.json().catch(() => null));
@@ -36,7 +39,10 @@ export async function prepareDeviceCall<T extends z.ZodType<{ deviceId: string }
     .eq('device_id', parsed.data.deviceId)
     .maybeSingle();
   if (error) {
-    return { ok: false, response: jsonError(`Nie udało się odczytać urządzenia: ${error.message}`, 500) };
+    return {
+      ok: false,
+      response: jsonError(`Nie udało się odczytać urządzenia: ${error.message}`, 500),
+    };
   }
   if (!data) {
     return { ok: false, response: jsonError('Nie ma takiego urządzenia.', 404) };

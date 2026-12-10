@@ -8,7 +8,10 @@ export const metadata: Metadata = { title: 'Symulator urządzeń – MosirManage
 
 export default function SimulatorPage() {
   return (
-    <OpsShell title="Symulator urządzeń" subtitle="Zamki, kłódki i czujniki obiektów – narzędzie demo MOSiR">
+    <OpsShell
+      title="Symulator urządzeń"
+      subtitle="Zamki, kłódki i czujniki obiektów – narzędzie demo MOSiR"
+    >
       <Suspense fallback={<p className="text-zinc-500">Sprawdzam uprawnienia…</p>}>
         <SuperAdminGate>
           <Simulator />

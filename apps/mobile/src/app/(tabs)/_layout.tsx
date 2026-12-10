@@ -19,7 +19,8 @@ export default function TabsLayout() {
           backgroundColor: theme.surface,
         },
         headerTintColor: theme.text,
-      }}>
+      }}
+    >
       <Tabs.Screen
         name="index"
         options={{

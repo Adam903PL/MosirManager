@@ -34,11 +34,8 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   const theme = useAppTheme();
   return (
     <View
-      style={[
-        styles.card,
-        { backgroundColor: theme.surface, borderColor: theme.border },
-        style,
-      ]}>
+      style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }, style]}
+    >
       {children}
     </View>
   );
@@ -90,7 +87,8 @@ export function Button({
         },
         style,
       ]}
-      {...rest}>
+      {...rest}
+    >
       {loading ? (
         <ActivityIndicator size="small" color={fgMap[variant]} />
       ) : (

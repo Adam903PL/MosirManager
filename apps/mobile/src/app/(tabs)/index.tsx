@@ -92,24 +92,69 @@ export default function FacilitiesScreen() {
     <FlatList
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={styles.listContent}
-      data={facilities.filter(item => (filter === 'all' || item.type === filter) && `${item.name} ${item.schools?.address ?? ''}`.toLocaleLowerCase('pl').includes(query.toLocaleLowerCase('pl')))}
+      data={facilities.filter(
+        (item) =>
+          (filter === 'all' || item.type === filter) &&
+          `${item.name} ${item.schools?.address ?? ''}`
+            .toLocaleLowerCase('pl')
+            .includes(query.toLocaleLowerCase('pl')),
+      )}
       keyExtractor={(item) => item.id}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={() => void handleRefresh()} />
       }
       ListHeaderComponent={
         <View style={styles.listHeader}>
-          <Text style={[styles.brand, { color: theme.primary }]}>MosirManager <Text style={styles.city}>/ LUBLIN</Text></Text>
+          <Text style={[styles.brand, { color: theme.primary }]}>
+            MosirManager <Text style={styles.city}>/ LUBLIN</Text>
+          </Text>
           <Text style={[styles.kicker, { color: theme.textSecondary }]}>SPORT PO DZWONKU</Text>
           <Text style={[styles.heading, { color: theme.text }]}>Znajdź obiekt</Text>
-          <Text style={[styles.intro, { color: theme.textSecondary }]}>Cały obiekt dla Twojej ekipy.</Text>
-          <TextInput value={query} onChangeText={setQuery} accessibilityLabel="Szukaj obiektu" placeholder="Szukaj obiektu lub adresu" placeholderTextColor={theme.textMuted}
-            style={[styles.search, { color: theme.text, backgroundColor: theme.surface, borderColor: theme.border }]} />
+          <Text style={[styles.intro, { color: theme.textSecondary }]}>
+            Cały obiekt dla Twojej ekipy.
+          </Text>
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            accessibilityLabel="Szukaj obiektu"
+            placeholder="Szukaj obiektu lub adresu"
+            placeholderTextColor={theme.textMuted}
+            style={[
+              styles.search,
+              { color: theme.text, backgroundColor: theme.surface, borderColor: theme.border },
+            ]}
+          />
           <View style={styles.filters}>
-            {([['all', 'Wszystkie'], ['orlik', 'Orliki'], ['hall', 'Sale'], ['pool', 'Basen']] as const).map(([value, label]) => (
-              <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: filter === value }} onPress={() => setFilter(value)}
-                style={[styles.filter, { backgroundColor: filter === value ? theme.primary : theme.surface, borderColor: theme.border }]}>
-                <Text style={{ color: filter === value ? theme.primaryText : theme.text, fontSize: 13, fontWeight: '700' }}>{label}</Text>
+            {(
+              [
+                ['all', 'Wszystkie'],
+                ['orlik', 'Orliki'],
+                ['hall', 'Sale'],
+                ['pool', 'Basen'],
+              ] as const
+            ).map(([value, label]) => (
+              <Pressable
+                key={value}
+                accessibilityRole="button"
+                accessibilityState={{ selected: filter === value }}
+                onPress={() => setFilter(value)}
+                style={[
+                  styles.filter,
+                  {
+                    backgroundColor: filter === value ? theme.primary : theme.surface,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={{
+                    color: filter === value ? theme.primaryText : theme.text,
+                    fontSize: 13,
+                    fontWeight: '700',
+                  }}
+                >
+                  {label}
+                </Text>
               </Pressable>
             ))}
           </View>
@@ -130,38 +175,40 @@ export default function FacilitiesScreen() {
           accessibilityRole="button"
           accessibilityLabel={`${item.name}, ${formatPln(item.price_per_hour_pln)} za godzinę. Sprawdź terminy`}
           onPress={() => router.push({ pathname: '/facility/[id]', params: { id: item.id } })}
-          style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }]}>
+          style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }]}
+        >
           <Card style={styles.facilityCard}>
             <IsoModel kind={item.type} height={145} />
             <View style={styles.facilityBody}>
-            <View style={styles.cardTop}>
-              <View style={styles.badgesRow}>
-                <Badge label={facilityTypeLabel(item.type)} tone="primary" />
-                <Badge label={item.access_mode === 'STAFFED' ? 'Wejście z obsługą' : 'Wejście kodem'} tone={accessTone(item.access_mode)} />
-                {!item.has_locker_room ? <Badge label="bez szatni" tone="neutral" /> : null}
+              <View style={styles.cardTop}>
+                <View style={styles.badgesRow}>
+                  <Badge label={facilityTypeLabel(item.type)} tone="primary" />
+                  <Badge
+                    label={item.access_mode === 'STAFFED' ? 'Wejście z obsługą' : 'Wejście kodem'}
+                    tone={accessTone(item.access_mode)}
+                  />
+                  {!item.has_locker_room ? <Badge label="bez szatni" tone="neutral" /> : null}
+                </View>
+                <Text style={[styles.price, { color: theme.primary }]}>
+                  {formatPln(item.price_per_hour_pln)}/h
+                </Text>
               </View>
-              <Text style={[styles.price, { color: theme.primary }]}>
-                {formatPln(item.price_per_hour_pln)}/h
-              </Text>
-            </View>
 
-            <Text style={[styles.name, { color: theme.text }]}>{item.name}</Text>
+              <Text style={[styles.name, { color: theme.text }]}>{item.name}</Text>
 
-            {item.schools ? (
-              <Text style={[styles.school, { color: theme.textSecondary }]}>
-                {item.schools.name}
-                {item.schools.address ? ` · ${item.schools.address}` : ''}
-              </Text>
-            ) : null}
+              {item.schools ? (
+                <Text style={[styles.school, { color: theme.textSecondary }]}>
+                  {item.schools.name}
+                  {item.schools.address ? ` · ${item.schools.address}` : ''}
+                </Text>
+              ) : null}
 
-            <View style={styles.metaRow}>
-              <Text style={[styles.metaText, { color: theme.textMuted }]}>
-                Maks. {item.capacity} osób
-              </Text>
-              <Text style={[styles.actionLink, { color: theme.primary }]}>
-                Sprawdź terminy →
-              </Text>
-            </View>
+              <View style={styles.metaRow}>
+                <Text style={[styles.metaText, { color: theme.textMuted }]}>
+                  Maks. {item.capacity} osób
+                </Text>
+                <Text style={[styles.actionLink, { color: theme.primary }]}>Sprawdź terminy →</Text>
+              </View>
             </View>
           </Card>
         </Pressable>
@@ -178,7 +225,13 @@ const styles = StyleSheet.create({
   heading: { fontSize: 34, fontWeight: '800', letterSpacing: -1.5 },
   search: { borderWidth: 1, borderRadius: 10, padding: 14, fontSize: 16, minHeight: 48 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  filter: { paddingHorizontal: 12, minHeight: 44, justifyContent: 'center', borderWidth: 1, borderRadius: 8 },
+  filter: {
+    paddingHorizontal: 12,
+    minHeight: 44,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: 8,
+  },
   facilityCard: { padding: 0, overflow: 'hidden', gap: 0 },
   facilityBody: { padding: 14, gap: 9 },
   listContent: {

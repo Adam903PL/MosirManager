@@ -1,13 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import {
-  FlatList,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import type { Database } from '@mosir/shared';
 
 import { IsoModel } from '@/components/IsoModel';
@@ -44,12 +37,14 @@ type ReservationRow = {
     schools: { name: string } | null;
   } | null;
   payments: { id: string; amount_pln: number; status: string }[] | null;
-  access_credentials: {
-    id: string;
-    valid_from: string;
-    valid_to: string;
-    revoked_at: string | null;
-  }[] | null;
+  access_credentials:
+    | {
+        id: string;
+        valid_from: string;
+        valid_to: string;
+        revoked_at: string | null;
+      }[]
+    | null;
 };
 
 function statusTone(status: EntryStatus): BadgeTone {
@@ -96,7 +91,8 @@ async function fetchMyReservations(userId: string): Promise<{
   error: string | null;
 }> {
   const expired = await supabase.rpc('expire_pending');
-  if (expired.error) return { rows: [], notifications: [], appNowMs: 0, error: expired.error.message };
+  if (expired.error)
+    return { rows: [], notifications: [], appNowMs: 0, error: expired.error.message };
 
   const [entriesRes, notifRes, nowRes] = await Promise.all([
     supabase
@@ -116,8 +112,21 @@ async function fetchMyReservations(userId: string): Promise<{
     supabase.rpc('app_now'),
   ]);
 
-  if (notifRes.error || nowRes.error || !nowRes.data || !Number.isFinite(parsePgTimestamp(nowRes.data).getTime())) {
-    return { rows: [], notifications: [], appNowMs: 0, error: notifRes.error?.message ?? nowRes.error?.message ?? 'Nie udało się pobrać czasu serwera. Ponów pobieranie.' };
+  if (
+    notifRes.error ||
+    nowRes.error ||
+    !nowRes.data ||
+    !Number.isFinite(parsePgTimestamp(nowRes.data).getTime())
+  ) {
+    return {
+      rows: [],
+      notifications: [],
+      appNowMs: 0,
+      error:
+        notifRes.error?.message ??
+        nowRes.error?.message ??
+        'Nie udało się pobrać czasu serwera. Ponów pobieranie.',
+    };
   }
   const appNowMs = parsePgTimestamp(nowRes.data).getTime();
 
@@ -202,9 +211,14 @@ export default function ReservationsScreen() {
   const handleNotificationPress = async (notif: NotificationRow) => {
     if (!notif.read_at) {
       const readAt = new Date().toISOString();
-      const { error: notificationError } = await supabase.from('notifications').update({ read_at: readAt }).eq('id', notif.id);
+      const { error: notificationError } = await supabase
+        .from('notifications')
+        .update({ read_at: readAt })
+        .eq('id', notif.id);
       if (notificationError) {
-        setError(`Nie udało się oznaczyć powiadomienia jako przeczytane: ${notificationError.message}`);
+        setError(
+          `Nie udało się oznaczyć powiadomienia jako przeczytane: ${notificationError.message}`,
+        );
         return;
       }
       setNotifications((prev) =>
@@ -249,9 +263,13 @@ export default function ReservationsScreen() {
       }
       ListHeaderComponent={
         <View style={styles.headerContainer}>
-          <Text style={[styles.eyebrow, { color: theme.textSecondary }]}>TWOJA EKIPA / TWÓJ CZAS</Text>
+          <Text style={[styles.eyebrow, { color: theme.textSecondary }]}>
+            TWOJA EKIPA / TWÓJ CZAS
+          </Text>
           <Text style={[styles.heading, { color: theme.text }]}>Moje rezerwacje</Text>
-          <Text style={[styles.intro, { color: theme.textSecondary }]}>Bilety, płatności i wiadomości w jednym miejscu.</Text>
+          <Text style={[styles.intro, { color: theme.textSecondary }]}>
+            Bilety, płatności i wiadomości w jednym miejscu.
+          </Text>
           {error ? <Banner message={error} tone="danger" /> : null}
           {error ? <Button title="Ponów" onPress={() => void handleRefresh()} /> : null}
 
@@ -262,12 +280,14 @@ export default function ReservationsScreen() {
                   <Text style={[styles.notifSectionTitle, { color: theme.text }]}>
                     Powiadomienia
                   </Text>
-                  {unreadCount > 0 ? (
-                    <Badge label={`${unreadCount} nowe`} tone="danger" />
-                  ) : null}
+                  {unreadCount > 0 ? <Badge label={`${unreadCount} nowe`} tone="danger" /> : null}
                 </View>
                 {unreadCount > 0 ? (
-                  <Pressable accessibilityRole="button" hitSlop={8} onPress={() => void handleMarkAllRead()}>
+                  <Pressable
+                    accessibilityRole="button"
+                    hitSlop={8}
+                    onPress={() => void handleMarkAllRead()}
+                  >
                     <Text style={[styles.markReadText, { color: theme.primary }]}>
                       Oznacz przeczytane
                     </Text>
@@ -292,7 +312,8 @@ export default function ReservationsScreen() {
                           borderColor: isUnread ? theme.warning : theme.border,
                           opacity: pressed ? 0.82 : 1,
                         },
-                      ]}>
+                      ]}
+                    >
                       <View style={styles.notifItemTop}>
                         <Text style={[styles.notifTitle, { color: theme.text }]}>
                           {notif.title}
@@ -345,8 +366,19 @@ export default function ReservationsScreen() {
             accessibilityRole="button"
             accessibilityLabel={`${item.facilities?.name ?? 'Obiekt'}, ${entryStatusLabel(item.status)}. Otwórz szczegóły`}
             onPress={handleOpen}
-            style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }]}>
-            <Card style={{ borderLeftWidth: 4, borderLeftColor: item.status === 'TO_RESCHEDULE' ? theme.warning : item.status === 'PAID' ? theme.primary : theme.border }}>
+            style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }]}
+          >
+            <Card
+              style={{
+                borderLeftWidth: 4,
+                borderLeftColor:
+                  item.status === 'TO_RESCHEDULE'
+                    ? theme.warning
+                    : item.status === 'PAID'
+                      ? theme.primary
+                      : theme.border,
+              }}
+            >
               <View style={styles.topRow}>
                 <View style={styles.badgesRow}>
                   <Badge label={entryStatusLabel(item.status)} tone={statusTone(item.status)} />
@@ -362,8 +394,12 @@ export default function ReservationsScreen() {
               </View>
 
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                {item.facilities ? <IsoModel kind={item.facilities.type} width={90} height={62} /> : null}
-                <Text style={[styles.facilityName, { color: theme.text, flex: 1 }]}>{item.facilities?.name ?? 'Obiekt'}</Text>
+                {item.facilities ? (
+                  <IsoModel kind={item.facilities.type} width={90} height={62} />
+                ) : null}
+                <Text style={[styles.facilityName, { color: theme.text, flex: 1 }]}>
+                  {item.facilities?.name ?? 'Obiekt'}
+                </Text>
               </View>
 
               {item.facilities ? (

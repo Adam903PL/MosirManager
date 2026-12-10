@@ -98,7 +98,8 @@ async function fetchRescheduleOptions(
     p_to: toIso,
   });
 
-  if (error || !data) return { options: [], error: error?.message ?? 'Nie udało się pobrać wolnych terminów.' };
+  if (error || !data)
+    return { options: [], error: error?.message ?? 'Nie udało się pobrać wolnych terminów.' };
 
   const parsedSlots = data.map((s) => ({
     slotStart: s.slot_start,
@@ -164,23 +165,31 @@ async function fetchTicketData(entryId: string): Promise<LoadedTicketResult> {
       schools: { name: string; address: string | null } | null;
     } | null;
     payments: { amount_pln: number }[] | null;
-    access_credentials: {
-      id: string;
-      pin: string;
-      qr_token: string;
-      valid_from: string;
-      valid_to: string;
-      revoked_at: string | null;
-    }[] | null;
+    access_credentials:
+      | {
+          id: string;
+          pin: string;
+          qr_token: string;
+          valid_from: string;
+          valid_to: string;
+          revoked_at: string | null;
+        }[]
+      | null;
   };
 
   const parsedPeriod = parseTstzrange(row.period);
   const durationHours = parsedPeriod
-    ? Math.max(1, Math.round((parsedPeriod.end.getTime() - parsedPeriod.start.getTime()) / 3600_000))
+    ? Math.max(
+        1,
+        Math.round((parsedPeriod.end.getTime() - parsedPeriod.start.getTime()) / 3600_000),
+      )
     : 1;
 
   if (nowRes.error || !nowRes.data || !Number.isFinite(parsePgTimestamp(nowRes.data).getTime())) {
-    return { ticket: null, error: nowRes.error?.message ?? 'Nie udało się pobrać czasu serwera. Ponów pobieranie.' };
+    return {
+      ticket: null,
+      error: nowRes.error?.message ?? 'Nie udało się pobrać czasu serwera. Ponów pobieranie.',
+    };
   }
   const appNowDate = parsePgTimestamp(nowRes.data);
   const appNowMs = appNowDate.getTime();
@@ -200,7 +209,8 @@ async function fetchTicketData(entryId: string): Promise<LoadedTicketResult> {
         : Promise.resolve({ options: [], error: null }),
     ]);
 
-    if (pathRes.error || options.error) return { ticket: null, error: pathRes.error?.message ?? options.error };
+    if (pathRes.error || options.error)
+      return { ticket: null, error: pathRes.error?.message ?? options.error };
 
     const rawPaths = (pathRes.data ?? []) as {
       position: number;
@@ -276,7 +286,12 @@ function getValidityState(ticket: TicketData): {
         ticket.status === 'TO_RESCHEDULE'
           ? 'Szkoła zajęła ten termin. Wybierz nowy termin poniżej albo zwrot pieniędzy.'
           : 'Rezerwacja nie jest aktywna – kod dostępu nie obowiązuje.',
-      tone: ticket.status === 'PENDING' ? 'warning' : ticket.status === 'REFUNDED' ? 'neutral' : 'danger',
+      tone:
+        ticket.status === 'PENDING'
+          ? 'warning'
+          : ticket.status === 'REFUNDED'
+            ? 'neutral'
+            : 'danger',
     };
   }
   const cred = ticket.credential;
@@ -377,7 +392,8 @@ export default function TicketScreen() {
       .update({ read_at: new Date().toISOString() })
       .eq('entry_id', entryId)
       .is('read_at', null);
-    if (notificationError) setError(`Nie udało się oznaczyć powiadomień jako przeczytane: ${notificationError.message}`);
+    if (notificationError)
+      setError(`Nie udało się oznaczyć powiadomień jako przeczytane: ${notificationError.message}`);
   };
 
   const handleReschedule = async () => {
@@ -452,31 +468,27 @@ export default function TicketScreen() {
 
   const handleCancel = () => {
     if (!ticket) return;
-    Alert.alert(
-      'Anulować rezerwację?',
-      'Kod dostępu zostanie unieważniony, a płatność zwrócona.',
-      [
-        { text: 'Nie', style: 'cancel' },
-        {
-          text: 'Tak, anuluj',
-          style: 'destructive',
-          onPress: () => {
-            void (async () => {
-              setCancelling(true);
-              const { error: cancelError } = await supabase.rpc('cancel_reservation', {
-                p_entry_id: ticket.id,
-              });
-              setCancelling(false);
-              if (cancelError) {
-                setError(cancelError.message);
-                return;
-              }
-              await handleRefresh();
-            })();
-          },
+    Alert.alert('Anulować rezerwację?', 'Kod dostępu zostanie unieważniony, a płatność zwrócona.', [
+      { text: 'Nie', style: 'cancel' },
+      {
+        text: 'Tak, anuluj',
+        style: 'destructive',
+        onPress: () => {
+          void (async () => {
+            setCancelling(true);
+            const { error: cancelError } = await supabase.rpc('cancel_reservation', {
+              p_entry_id: ticket.id,
+            });
+            setCancelling(false);
+            if (cancelError) {
+              setError(cancelError.message);
+              return;
+            }
+            await handleRefresh();
+          })();
         },
-      ],
-    );
+      },
+    ]);
   };
 
   if (loading) {
@@ -510,13 +522,16 @@ export default function TicketScreen() {
       contentContainerStyle={styles.content}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={() => void handleRefresh()} />
-      }>
+      }
+    >
       <Stack.Screen options={{ title: ticket.facility?.name ?? 'Bilet wstępu' }} />
 
       {error ? <Banner message={error} tone="danger" /> : null}
 
-      <Card style={{ backgroundColor: palette.night, borderColor: palette.night }}> 
-        <View style={{ marginBottom: 8 }}><Badge label={validity.label} tone={validity.tone} /></View>
+      <Card style={{ backgroundColor: palette.night, borderColor: palette.night }}>
+        <View style={{ marginBottom: 8 }}>
+          <Badge label={validity.label} tone={validity.tone} />
+        </View>
         <View style={styles.badgesRow}>
           {ticket.facility ? (
             <Badge label={facilityTypeLabel(ticket.facility.type)} tone="primary" />
@@ -583,7 +598,8 @@ export default function TicketScreen() {
                         borderColor: isSelected ? theme.primary : theme.border,
                         opacity: pressed ? 0.8 : 1,
                       },
-                    ]}>
+                    ]}
+                  >
                     <View style={styles.optionInfo}>
                       <Text style={[styles.optionDay, { color: theme.text }]}>
                         {opt.dayLabel}
@@ -636,16 +652,39 @@ export default function TicketScreen() {
         {activeCode ? (
           <View style={styles.codeSection}>
             <View style={styles.qrWrapper}>
-              <QRCode value={activeCode.qrToken} size={188} color={palette.ink} backgroundColor={palette.card} />
+              <QRCode
+                value={activeCode.qrToken}
+                size={188}
+                color={palette.ink}
+                backgroundColor={palette.card}
+              />
             </View>
             <View style={[styles.pinBox, { backgroundColor: theme.surface }]}>
               <Text style={[styles.pinCaption, { color: theme.textMuted }]}>PIN dostępu</Text>
-              <Text selectable style={[styles.pinDigits, { color: theme.text, fontFamily: MonoFont }]}>{formatPinDisplay(activeCode.pin)}</Text>
+              <Text
+                selectable
+                style={[styles.pinDigits, { color: theme.text, fontFamily: MonoFont }]}
+              >
+                {formatPinDisplay(activeCode.pin)}
+              </Text>
             </View>
             <View style={[styles.stub, { borderTopColor: theme.border }]}>
-              <View style={[styles.notch, { left: -25, backgroundColor: theme.background, borderColor: theme.border }]} />
-              <View style={[styles.notch, { right: -25, backgroundColor: theme.background, borderColor: theme.border }]} />
-              <Text style={{ color: theme.textSecondary, fontSize: 13, textAlign: 'center' }}>Ważność kodu {formatWarsawTime(activeCode.validFrom)}–{formatWarsawTime(activeCode.validTo)}</Text>
+              <View
+                style={[
+                  styles.notch,
+                  { left: -25, backgroundColor: theme.background, borderColor: theme.border },
+                ]}
+              />
+              <View
+                style={[
+                  styles.notch,
+                  { right: -25, backgroundColor: theme.background, borderColor: theme.border },
+                ]}
+              />
+              <Text style={{ color: theme.textSecondary, fontSize: 13, textAlign: 'center' }}>
+                Ważność kodu {formatWarsawTime(activeCode.validFrom)}–
+                {formatWarsawTime(activeCode.validTo)}
+              </Text>
             </View>
 
             {ticket.facility?.accessMode === 'STAFFED' ? (
@@ -671,7 +710,12 @@ export default function TicketScreen() {
       </Card>
 
       <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={[styles.sectionTitle, { color: theme.text }]}>Ścieżka wejścia</Text><IsoModel kind="entry" width={104} height={72} /></View>
+        <View
+          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+        >
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Ścieżka wejścia</Text>
+          <IsoModel kind="entry" width={104} height={72} />
+        </View>
         {ticket.accessPath.length > 0 ? (
           <View style={styles.pathList}>
             {ticket.accessPath.map((step) => (
@@ -698,7 +742,9 @@ export default function TicketScreen() {
         )}
       </Card>
 
-      <Text style={[styles.secondary, { color: theme.textSecondary }]}>Wyjście jest zawsze wolne. Kod udostępniaj tylko swojej grupie.</Text>
+      <Text style={[styles.secondary, { color: theme.textSecondary }]}>
+        Wyjście jest zawsze wolne. Kod udostępniaj tylko swojej grupie.
+      </Text>
       <View style={styles.footerActions}>
         <Button
           title="Odśwież status i czas"
@@ -721,8 +767,21 @@ export default function TicketScreen() {
 
 const styles = StyleSheet.create({
   ticketCard: { borderRadius: 18, overflow: 'hidden' },
-  stub: { borderTopWidth: 2, borderStyle: 'dashed', paddingTop: 16, marginTop: 8, position: 'relative' },
-  notch: { position: 'absolute', top: -11, width: 20, height: 20, borderRadius: 10, borderWidth: 1 },
+  stub: {
+    borderTopWidth: 2,
+    borderStyle: 'dashed',
+    paddingTop: 16,
+    marginTop: 8,
+    position: 'relative',
+  },
+  notch: {
+    position: 'absolute',
+    top: -11,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
   emptyWrap: {
     flex: 1,
     padding: Spacing.lg,

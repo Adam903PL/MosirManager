@@ -3,13 +3,23 @@ import { Platform } from 'react-native';
 import { palette, statusColors } from '@mosir/shared';
 
 const light = {
-  background: palette.canvas, surface: palette.card, surfaceMuted: palette.surface,
-  border: palette.border, text: palette.ink, textSecondary: palette.inkMuted,
-  textMuted: palette.inkMuted, primary: palette.primary, primaryText: palette.onPrimary,
-  primarySoft: statusColors.free.bg, success: statusColors.free.fg,
-  successSoft: statusColors.free.bg, warning: statusColors.pending.fg,
-  warningSoft: statusColors.pending.bg, danger: statusColors.alert.fg,
-  dangerSoft: statusColors.alert.bg, neutralSoft: statusColors.neutral.bg,
+  background: palette.canvas,
+  surface: palette.card,
+  surfaceMuted: palette.surface,
+  border: palette.border,
+  text: palette.ink,
+  textSecondary: palette.inkMuted,
+  textMuted: palette.inkMuted,
+  primary: palette.primary,
+  primaryText: palette.onPrimary,
+  primarySoft: statusColors.free.bg,
+  success: statusColors.free.fg,
+  successSoft: statusColors.free.bg,
+  warning: statusColors.pending.fg,
+  warningSoft: statusColors.pending.bg,
+  danger: statusColors.alert.fg,
+  dangerSoft: statusColors.alert.bg,
+  neutralSoft: statusColors.neutral.bg,
 };
 export const Palette = { light, dark: light } as const;
 

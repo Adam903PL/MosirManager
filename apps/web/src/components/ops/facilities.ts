@@ -37,13 +37,21 @@ export const ACCESS_MODE_LABEL: Record<Enums['access_mode'], string> = {
 };
 
 /** Urządzenia, które otwierają wejście (zdalne otwarcie, kod). */
-export const LOCK_KINDS: ReadonlySet<Enums['device_kind']> = new Set(['PADLOCK', 'DOOR_READER', 'TURNSTILE']);
+export const LOCK_KINDS: ReadonlySet<Enums['device_kind']> = new Set([
+  'PADLOCK',
+  'DOOR_READER',
+  'TURNSTILE',
+]);
 
 /** Obiekty z urządzeniami; urządzenia ze ścieżki wejścia najpierw, w kolejności przejścia. */
-export async function fetchFacilities(supabase: ReturnType<typeof createClient>): Promise<OpsFacility[]> {
+export async function fetchFacilities(
+  supabase: ReturnType<typeof createClient>,
+): Promise<OpsFacility[]> {
   const { data, error } = await supabase
     .from('facilities')
-    .select('id, name, type, access_mode, devices(id, name, kind, online, battery_pct), access_paths(device_id, position)')
+    .select(
+      'id, name, type, access_mode, devices(id, name, kind, online, battery_pct), access_paths(device_id, position)',
+    )
     .order('name');
   if (error) throw new Error(error.message);
 
@@ -51,7 +59,10 @@ export async function fetchFacilities(supabase: ReturnType<typeof createClient>)
     const positions = new Map(f.access_paths.map((p) => [p.device_id, p.position]));
     const devices = f.devices
       .map((d) => ({ ...d, pathPosition: positions.get(d.id) ?? null }))
-      .sort((a, b) => (a.pathPosition ?? 99) - (b.pathPosition ?? 99) || a.name.localeCompare(b.name, 'pl'));
+      .sort(
+        (a, b) =>
+          (a.pathPosition ?? 99) - (b.pathPosition ?? 99) || a.name.localeCompare(b.name, 'pl'),
+      );
     return { id: f.id, name: f.name, type: f.type, access_mode: f.access_mode, devices };
   });
 }

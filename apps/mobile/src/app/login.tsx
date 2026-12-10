@@ -52,14 +52,18 @@ export default function LoginScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <ScrollView
           contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled">
+          keyboardShouldPersistTaps="handled"
+        >
           <View style={[styles.header, { backgroundColor: palette.night }]}>
             <Text style={[styles.brandTag, { color: palette.accent }]}>MOSiR / Lublin</Text>
             <Text style={[styles.brandName, { color: palette.onPrimary }]}>MosirManager</Text>
-            <Text style={[styles.title, { color: palette.onPrimary }]}>Sport po <Text style={{ color: palette.accent }}>dzwonku.</Text></Text>
+            <Text style={[styles.title, { color: palette.onPrimary }]}>
+              Sport po <Text style={{ color: palette.accent }}>dzwonku.</Text>
+            </Text>
             <IsoModel kind="orlik" height={135} />
             <Text style={[styles.subtitle, { color: palette.onPrimary }]}>
               Rezerwuj szkolne Orliki, sale gimnastyczne i basen po lekcjach. Wejście kodem bez
@@ -145,7 +149,8 @@ export default function LoginScreen() {
                       borderColor: theme.border,
                       opacity: pressed ? 0.75 : 1,
                     },
-                  ]}>
+                  ]}
+                >
                   <Text style={[styles.demoChipName, { color: theme.text }]}>{acc.label}</Text>
                   <Text style={[styles.demoChipEmail, { color: theme.primary }]}>{acc.email}</Text>
                 </Pressable>
