@@ -1,0 +1,374 @@
+# MosirManager – kontekst projektu i plan (dla agenta AI)
+
+> Ten plik to źródło prawdy o projekcie. Czytaj go w całości przed każdym zadaniem.
+> Gdy coś jest niejasne, wybierz najprostsze rozwiązanie zgodne z tym plikiem i dopisz decyzję do sekcji „Dziennik decyzji”.
+
+---
+
+## 0. TL;DR
+
+Hackathon „Sport po dzwonku” (MOSiR Lublin × Techni Schools), 10–11.12.2026.
+Budujemy system, przez który MOSiR po lekcjach udostępnia mieszkańcom szkolne obiekty sportowe (Orliki, sale, basen):
+rezerwacja całego obiektu na godzinę → płatność (mock) → kod dostępu (PIN/QR) → wejście bez recepcji przez symulowane zamki.
+Szkoła zarządza swoim czasem, MOSiR jest operatorem i super adminem.
+
+**Termin: repo na GitHubie do 11.12 godz. 10:00. Freeze kodu 8:30. Speech 11.12 od 11:30.**
+
+Zasada nadrzędna z briefu: *jury woli jeden przepływ działający od początku do końca niż sześć niedokończonych ekranów.*
+Mniej funkcji, ale dokończonych, przetestowanych i opisanych.
+
+---
+
+## 1. Brief w pigułce
+
+- Problem: po lekcjach szkolne obiekty stoją puste; każda szkoła ma własne zasady (telefon, mail, klucz u woźnego);
+  mieszkaniec nie wie, gdzie i kiedy może zagrać.
+- Pilotaż: **szkoła** = właściciel i gospodarz (ma pierwszeństwo, ustala godziny zastrzeżone, zgłasza remonty);
+  **MOSiR** = operator po godzinach (sprzedaż, rezerwacje, dostęp, obsługa techniczna, dyspozytor);
+  **Gmina Lublin** = finansuje, patrzy na wskaźniki. Cel: +50% wykorzystania popołudni.
+- 5 obiektów: 1 basen przyszkolny, 2 Orliki (m.in. ul. Husarska), 2 sale gimnastyczne.
+- Rdzeń (obowiązkowy): **01** kalendarz z dwiema warstwami (czas szkoły / czas operatora, pilnowanie kolizji),
+  **02** rezerwacja + płatność (mock), blokada slotu 15 min, bilet z kodem w telefonie.
+- Rozszerzenia (wybieramy): **03** kody dostępu (ścieżka zamków), **05** dyspozytor/dashboard. (04 check-in i 06 plan B/raport – tylko opisowo lub stretch.)
+- Sprzęt (zamki, kłódki, światło, domofon) **symulujemy programowo** jako API.
+- Wymagania niefunkcjonalne: RODO (minimalizacja danych, OAuth Google/Apple, brak danych kart), logi zdarzeń z retencją,
+  bezpieczna transmisja do zamków (PRD: AES-128 + SHA-256 – wystarczy opisać projekt),
+  **rezerwacje komercyjne zablokowane w czasie szkolnym bez wyjątków**.
+- Oddajemy: repo (działający kod, README z instrukcją uruchomienia, dane testowe: 5 obiektów, harmonogramy, klienci, rezerwacje, kody),
+  speech (problem, rozwiązanie, demo na scenariuszach, wartość, następny krok), **decyzje projektowe**
+  (podział czasu szkoła/operator, generowanie i unieważnianie kodów, co gdy technologia zawodzi, z czego zrezygnowaliśmy).
+- Kod przechodzi automatyczną analizę. Jury pyta, co wygenerowało AI, jak to sprawdziliśmy i gdzie AI się myliło,
+  oraz o wąskie gardła (dwie osoby na ten sam slot, blokada 15 min, zamek bez połączenia, 5 vs 40 obiektów).
+
+### Kryteria oceny (100 pkt)
+| Kryterium | Pkt |
+|---|---|
+| Jakość kodu i architektury (struktura, model danych, README, analiza automatyczna) | 25 |
+| Działające demo (minimum S1 + S2) | 20 |
+| Trafność (realny problem, role szkoły/MOSiR/mieszkańca) | 20 |
+| Użyteczność i UX (rezerwacja bez instrukcji, czytelny panel operatora) | 15 |
+| Prezentacja i speech | 10 |
+| Bezpieczeństwo i potencjał (kody, dane, płatności, awarie, rozwój) | 10 |
+
+### Scenariusze z briefu
+- **S1** Godzina na Orliku: rezerwacja Husarska wt 19–20, płatność, kod do bramy i zaplecza ważny na czas gry. **(must)**
+- **S2** Porzucona płatność: brak płatności w 15 min → slot wraca do puli, rezerwacja „wygasła”, brak aktywnego kodu. **(must)**
+- **S3** Szkoła zmienia plan: dzień otwarty w sobotę 9–14 → sloty znikają, kolidujące rezerwacje dostają powiadomienie i propozycję przeniesienia. **(plan)**
+- **S4** Klub na semestr: sala wt i czw 18:00–19:30, kod cykliczny trenera działa tylko w tych godzinach. **(stretch)**
+- **S5** Check-in ze zdjęciem usterki. (poza zakresem – opis)
+- **S6** Pięć błędnych prób kodu → alert u operatora + zdarzenie w logu. **(plan)**
+- **S7** Bateria 18% → alert + zadanie dla serwisu; operator otwiera zdalnie lub wydaje kod serwisowy. **(plan)**
+- **S8** Domofon i światło gasnące 5 min po rezerwacji. (stretch – światło łatwe)
+- **S9** Raport pilotażu dla gminy. (stretch)
+
+---
+
+## 2. Nasz produkt
+
+**Nazwa: MosirManager.**
+
+Model: **organizator** (mieszkaniec, grupa znajomych, klub) rezerwuje **cały obiekt** na 1–3 h dla zadeklarowanej liczby osób,
+płaci **za godzinę za obiekt** (cena nie zależy od liczby osób), może rezerwować co tydzień.
+Po opłaceniu dostaje **jeden kod dostępu na rezerwację** (PIN 6 cyfr + ten sam token jako QR), który udostępnia znajomym („Udostępnij”).
+Wejście bez recepcji: kod otwiera tylko zamki ze ścieżki danego obiektu (np. brama → zaplecze; wejście boczne → szatnia → sala).
+Organizator odpowiada za grupę i za szkody.
+
+### 3 panele
+| Panel | Kto | Gdzie | Zakres |
+|---|---|---|---|
+| **Użytkownik** | mieszkaniec, grupa, klub | **mobile** (Expo) | szuka obiektu, rezerwuje, płaci, ma bilet z kodem |
+| **Admin obiektu** | dyrektor szkoły / zastępca | **web** `/school` | tylko czas swoich szkół: kalendarz, blokady, kolizje, historia |
+| **Super admin** | MOSiR (operator + dyspozytor) | **web** `/admin` | wszystko: szkoły, obiekty, adminowie, zamki, alerty, rezerwacje, zwroty |
+
+Dodatkowo w web (nie panel produkcyjny): **Symulator urządzeń** `/simulator` i **mock bramki płatności** `/pay/[id]`.
+
+---
+
+## 3. Architektura
+
+- **Monorepo pnpm** (bez Turborepo).
+- **Backend: Supabase** (Postgres + Auth + RLS + Storage; Realtime opcjonalnie – domyślnie polling co 3 s).
+  Używamy **Supabase Cloud** (telefon z Expo Go musi dosięgnąć backendu); lokalnie `supabase` CLI tylko do migracji/testów.
+- **Web: Next.js** (App Router, TypeScript, Tailwind, shadcn/ui, `@supabase/ssr`).
+- **Mobile: Expo** (Expo Router, TypeScript, `@supabase/supabase-js`, `react-native-qrcode-svg`), demo przez Expo Go.
+- **Logika biznesowa w Postgresie jako funkcje RPC** – jedno źródło logiki dla web i mobile.
+- **Next route handlers** z service role tylko tam, gdzie potrzebny sekret: płatności (mock + webhook), zaproszenia adminów.
+- Brak Edge Functions (trzeci runtime bez zysku).
+
+### Struktura repo
+```
+MosirManager/
+├─ apps/
+│  ├─ web/            # Next.js: /admin, /school, /simulator, /pay/[id], /login, /invite/accept
+│  └─ mobile/         # Expo: panel użytkownika
+├─ packages/
+│  └─ shared/         # typy z `supabase gen types`, zod, enumy statusów, cennik, helpery czasu (Europe/Warsaw)
+├─ supabase/
+│  ├─ migrations/     # schemat, constrainty, funkcje, RLS, granty
+│  ├─ seed.sql        # dane demo
+│  └─ tests/          # pgTAP
+├─ docs/
+│  ├─ DECISIONS.md    # decyzje projektowe (wymagane przez brief)
+│  └─ AI_LOG.md       # co wygenerowało AI, jak sprawdziliśmy, gdzie się myliło
+├─ .npmrc             # node-linker=hoisted  (wymagane przez Expo w monorepo)
+├─ pnpm-workspace.yaml
+├─ .env.example
+└─ README.md
+```
+
+---
+
+## 4. Model danych
+
+```sql
+create extension if not exists btree_gist;
+
+-- role i ludzie
+create type app_role as enum ('user','school_admin','super_admin');
+profiles(id uuid pk → auth.users, role app_role default 'user', display_name, blocked_at timestamptz)
+school_admins(user_id → profiles, school_id → schools, pk(user_id, school_id))
+admin_invitations(id, email, school_id, invited_by, status ['pending','accepted','revoked'], expires_at)
+
+-- obiekty i urządzenia
+schools(id, name, address)
+facilities(id, school_id, name, type ['orlik','hall','pool'], capacity int,
+           access_mode ['SELF_SERVICE','SELF_SERVICE_PATH','STAFFED'],
+           price_per_hour_pln numeric, has_locker_room bool, description)
+operator_hours(facility_id, weekday 1–7, open_time, close_time)          -- okno MOSiR
+devices(id, facility_id, name, kind ['PADLOCK','DOOR_READER','TURNSTILE','ALARM_ZONE','LIGHT','INTERCOM'],
+        online bool, battery_pct int, device_secret text)                 -- secret do auth symulatora
+access_paths(facility_id, device_id, position int)                        -- uporządkowana ścieżka wejścia
+
+-- kalendarz (JEDNA tabela, dwie warstwy)
+calendar_entries(id, facility_id,
+                 kind ['SCHOOL_BLOCK','OPERATOR_BLOCK','RESERVATION'],
+                 period tstzrange,  -- zawsze '[)'
+                 status ['ACTIVE','PENDING','PAID','EXPIRED','CANCELLED','TO_RESCHEDULE','REFUNDED'],
+                 organizer_id, series_id, people_count, reason, created_by, expires_at, created_at)
+  EXCLUDE USING gist (facility_id WITH =, period WITH &&)
+    WHERE (status IN ('ACTIVE','PENDING','PAID'))
+reservation_series(id, organizer_id, facility_id, weekdays int[], start_time, end_time, from_date, to_date)
+
+-- pieniądze i dostęp
+payments(id, entry_id or series_id, amount_pln, status ['PENDING','PAID','EXPIRED','REFUNDED'],
+         provider_tx_id unique, created_at, paid_at)
+access_credentials(id, entry_id null, series_id null, kind ['BOOKING','SERIES','SERVICE'],
+                   pin char(6), qr_token text unique, valid_from, valid_to, revoked_at)
+
+-- zdarzenia
+events(id, at, facility_id, device_id, entry_id, actor_id,
+       type ['OPEN_OK','OPEN_DENIED','WRONG_CODE','ALERT_BRUTE_FORCE','ALERT_BATTERY','ALERT_OFFLINE',
+             'REMOTE_OPEN','SERVICE_CODE','LIGHT_ON','LIGHT_OFF','INTERCOM_CALL','BLOCK_CONFLICT'], payload jsonb)
+alerts(id, event_id, facility_id, device_id, type, status ['OPEN','ACK','RESOLVED'], created_at)
+service_tasks(id, alert_id, facility_id, device_id, description, status ['TODO','DONE'])
+notifications(id, user_id, title, body, entry_id, read_at, created_at)    -- in-app, zamiast push
+audit_log(id, actor_id, action, target_type, target_id, payload jsonb, at)
+
+settings(key text pk, value jsonb)   -- m.in. demo_time_offset
+```
+
+---
+
+## 5. Logika (funkcje RPC w Postgresie)
+
+**Wszystkie funkcje:** `security definer`, `set search_path = ''`, sprawdzanie roli na początku,
+`revoke execute ... from public, anon, authenticated` + `grant execute` tylko odpowiedniej roli.
+
+| Funkcja | Kto | Co robi |
+|---|---|---|
+| `app_now()` | wszyscy | `now() + demo_time_offset`. **Nigdzie nie używamy gołego `now()`.** |
+| `expire_pending()` | system | PENDING z `expires_at < app_now()` → EXPIRED (+ payment EXPIRED). Wołane leniwie w każdej funkcji poniżej, przez pg_cron co minutę i przez przycisk zegara demo. |
+| `get_availability(facility, from, to)` | authenticated | wolne sloty 60 min w oknie operatora minus wpisy kalendarza. |
+| `create_reservation(facility, start, hours, people)` | user | `pg_advisory_xact_lock(facility)`, `expire_pending()`, walidacje (okno operatora, nie w czasie szkoły, people ≤ capacity, **max 2 PENDING na użytkownika**), insert PENDING z `expires_at = app_now() + 15 min`, payment PENDING. Zwraca `expires_at` i `server_now`. Kolizja → błąd 23P01 → komunikat „termin właśnie zajęty”. |
+| `create_series(facility, weekdays, start_time, end_time, from, to, people)` | user | generuje wystąpienia w strefie `Europe/Warsaw`, pomija kolizje i zwraca listę pominiętych; jedna płatność za serię. (stretch) |
+| `confirm_payment(payment_id, provider_tx_id)` | **tylko service_role** | idempotentnie: PAID → entry PAID → generuje access_credential. Płatność po wygaśnięciu → REFUNDED. |
+| `cancel_reservation(entry_id)` | właściciel / super_admin | CANCELLED, revoke kodów, zwrot. |
+| `preview_school_block(facility, period)` | school_admin (swoja szkoła) / super_admin | zwraca listę kolidujących rezerwacji (bez zmian w danych). |
+| `add_school_block(facility, period, reason, emergency bool)` | school_admin / super_admin | w jednej transakcji: kolidujące rezerwacje → TO_RESCHEDULE + revoke kodów + notification + event BLOCK_CONFLICT, **potem** insert SCHOOL_BLOCK ACTIVE. Zwykła blokada min. 72 h wcześniej, awaryjna natychmiast. |
+| `add_operator_block(...)` | super_admin | blokada serwisowa/turniej MOSiR (nie może wchodzić w czas szkoły). |
+| `resolve_conflict(entry_id, new_start or null)` | właściciel | przeniesienie na wskazany wolny termin albo zwrot (REFUNDED). |
+| `validate_access(device_id, device_secret, code)` | symulator (sekret urządzenia) | czy kod (PIN lub QR) jest ważny teraz i czy urządzenie jest na ścieżce obiektu; loguje OPEN_OK / WRONG_CODE; **5 WRONG_CODE w 10 min → ALERT_BRUTE_FORCE**. |
+| `report_device_status(device_id, device_secret, battery, online)` | symulator | aktualizacja; bateria < 20% → ALERT_BATTERY + service_task; offline → ALERT_OFFLINE. |
+| `remote_open(device_id)` | super_admin | event REMOTE_OPEN + audit_log. |
+| `issue_service_code(facility)` | super_admin | credential SERVICE ważny 30 min. |
+| `set_demo_time(offset)` | super_admin | ustawia offset i woła `expire_pending()`. |
+
+### Reguły czasu i kodów
+- Sloty 60 min od pełnej godziny, rezerwacja 1–3 h. Strefa czasowa: **Europe/Warsaw** (uwaga na DST 28.03.2027).
+- Okno operatora (seed): pn–pt 16:00–22:00, sob–nd 8:00–22:00. Czas szkoły (seed): pn–pt 7:30–16:00 jako SCHOOL_BLOCK.
+- Kod generowany **dopiero po opłaceniu**. Ważny od 10 min przed startem do końca rezerwacji.
+- Kod serii (S4) przypisany do `series_id`: `validate_access` sprawdza, czy teraz trwa opłacone wystąpienie.
+- Światło: ON na czas rezerwacji, OFF 5 min po końcu (stretch S8).
+- Wyjście zawsze wolne (droga ewakuacyjna) – blokujemy tylko wejście.
+- Timer 15:00 w aplikacji liczony z `expires_at` i `server_now` z serwera, nie z zegara telefonu.
+
+### Tryby dostępu obiektu (odpowiedź na „nie otworzy reszty szkoły”)
+- `SELF_SERVICE` – osobne wejście z zewnątrz (Orliki): kod otwiera bramę i zaplecze.
+- `SELF_SERVICE_PATH` – wejście przez szkołę, reszta odcięta: kod otwiera tylko ścieżkę (wejście boczne → strefa alarmu → szatnia → sala).
+- `STAFFED` – nie da się odciąć reszty / basen (ratownicy, ESOK): rezerwacja możliwa, ale wejście z obsługą. W MVP tylko kalendarz i rezerwacja.
+
+---
+
+## 6. Role, uprawnienia i bezpieczeństwo
+
+| Akcja | user | school_admin | super_admin |
+|---|---|---|---|
+| rezerwuje, płaci, dostaje kod | ✅ | ✅ (w mobile jak user) | ✅ |
+| blokady szkoły | ❌ | ✅ tylko swoje szkoły | ✅ awaryjne w imieniu szkoły |
+| blokady operatora | ❌ | ❌ | ✅ |
+| obiekty, cennik, zamki, ścieżki | ❌ | 👁 odczyt swoich | ✅ |
+| zapraszanie / blokowanie adminów | ❌ | ❌ | ✅ |
+| zdalne otwarcie, kod serwisowy, alerty | ❌ | ❌ | ✅ |
+| zwroty | ❌ | ❌ | ✅ |
+| rezerwacja w czasie szkoły | ❌ | ❌ | ❌ (**bez wyjątków**, pilnuje baza) |
+
+- **Super admin nie da się zarejestrować** – pierwsze konto w `seed.sql`, kolejne tylko przez SQL.
+- `revoke update (role) on profiles from authenticated` – rola zmieniana tylko przez RPC super admina.
+- Helpery `is_super_admin()`, `is_school_admin(school_id)` używane w RLS i w RPC.
+- RLS na każdej tabeli od pierwszej migracji. Next middleware chroni `/admin` i `/school`, ale prawdziwą ochroną jest RLS.
+- Klucz service role **tylko** w zmiennych środowiskowych serwera Next. Nigdy w mobile, nigdy w repo.
+- Uczestnicy grupy nie są w systemie (RODO: zero danych uczestników). Organizator: e-mail + nazwa.
+- Każda akcja super admina → `audit_log`.
+
+### Onboarding admina obiektu
+1. Super admin → „Szkoły” → szkoła → „Zaproś administratora” (e-mail).
+2. Route handler Next (sprawdza super admina, service role) → `auth.admin.generateLink({ type: 'invite' })` + rekord `admin_invitations`.
+3. Link pokazuje się na ekranie z „Kopiuj” (bez wysyłki maila – limity SMTP Supabase).
+4. Dyrektor otwiera link → ustawia hasło → trigger nadaje rolę `school_admin` i przypisuje szkołę.
+5. Lista adminów: zaproszony / aktywny / zablokowany; akcje: ponów, przypisz do innej szkoły, zablokuj (odpięcie + ban).
+
+---
+
+## 7. Ekrany
+
+### Mobile – użytkownik (Expo)
+| Priorytet | Ekran |
+|---|---|
+| P0 | Logowanie (e-mail + hasło; konta demo z seeda) |
+| P0 | Lista obiektów (typ, cena/h, tryb: „bez szatni”, „wejście z obsługą”) |
+| P0 | Obiekt: opis, capacity, cena, ścieżka wejścia, tydzień z wolnymi slotami |
+| P0 | Rezerwacja: slot, liczba godzin, liczba osób |
+| P0 | Podsumowanie: cena, timer 15:00 (z serwera), „Zapłać” → otwiera `/pay/[id]` w WebBrowser; po zamknięciu aplikacja sama pobiera status (bez deep linków) |
+| P0 | Bilet: obiekt, termin, PIN + QR, ważność („aktywny za 2 h” / „aktywny” / „wygasł”), ścieżka wejścia, „Udostępnij kod” (share sheet) |
+| P1 | Moje rezerwacje + powiadomienia (in-app) o kolizji → „przenieś na najbliższy wolny” / „zwrot” |
+| P2 | Rezerwacja „co tydzień” (S4) |
+
+### Web `/school` – admin obiektu
+| Priorytet | Ekran |
+|---|---|
+| P0 | Kalendarz tygodnia obiektu: warstwa szkoły (szara), rezerwacje (kolor), wolne |
+| P0 | „Dodaj blokadę”: obiekt, zakres, powód, zwykła/awaryjna → **podgląd kolizji** → zatwierdź |
+| P1 | Pulpit szkoły: obiekty, najbliższe rezerwacje, ostatnie zdarzenia |
+| P1 | Ścieżka dostępu obiektu (podgląd, które drzwi otwiera kod) |
+
+### Web `/admin` – super admin (MOSiR)
+| Priorytet | Ekran |
+|---|---|
+| P0 | Pulpit dyspozytora: 5 kafelków obiektów (trwająca rezerwacja, urządzenia online/bateria), lista alertów, log zdarzeń; akcje: zdalne otwarcie, kod serwisowy, ACK alertu |
+| P0 | Administratorzy: zaproszenie (link do skopiowania), lista ze statusami, blokada |
+| P1 | Szkoły i obiekty (odczyt z seeda: obiekty, urządzenia, ścieżki, cennik) |
+| P1 | Rezerwacje: lista, anuluj, zwrot |
+| P1 | Kalendarz dowolnego obiektu + blokady operatora |
+| P1 | Zadania serwisu |
+| P2 | Raport dla gminy (S9), audit log |
+
+### Web – narzędzia demo
+| Priorytet | Ekran |
+|---|---|
+| P0 | `/pay/[id]` – mock bramki: „Zapłać” / „Anuluj” → webhook |
+| P0 | `/simulator` – wybór obiektu i urządzenia; klawiatura PIN; pole „wklej token QR” + czytnik QR kamerą (`@yudiel/react-qr-scanner`); suwak baterii; przełącznik online; przycisk domofonu; wynik (zielone/czerwone) |
+| P0 | Zegar demo (w `/simulator` i `/admin`): „+15 min”, „skocz do daty i godziny”, „reset” |
+
+### Świadomie poza zakresem (do README)
+Edycja/CRUD szkół i obiektów (dane z seeda), edytor stałego harmonogramu szkoły, osobne panele serwisu i gminy,
+QR per uczestnik i śluzy wejściowe, check-in ze zdjęciem (S5), push, faktury (zostaje pole NIP), prawdziwe płatności,
+OAuth Google/Apple (następny krok), integracja z ESOK i kołowrotami basenu, Apple/Google Wallet.
+
+---
+
+## 8. Dane testowe (`seed.sql`)
+
+- Szkoły i obiekty:
+  - Orlik ul. Husarska – `SELF_SERVICE`, capacity 30, 80 zł/h, urządzenia: kłódka bramy (PADLOCK), kłódka zaplecza (PADLOCK), LIGHT, INTERCOM.
+  - Orlik nr 2 – `SELF_SERVICE`, capacity 30, 80 zł/h, **kłódka z baterią 18%** (pod S7).
+  - Sala gimnastyczna SP A – `SELF_SERVICE_PATH`, capacity 40, 120 zł/h, ścieżka: DOOR_READER wejście boczne → ALARM_ZONE → DOOR_READER szatnia → DOOR_READER sala.
+  - Sala gimnastyczna SP B – `STAFFED`, capacity 40, 120 zł/h.
+  - Basen przyszkolny – `STAFFED`, capacity 6 (tor), 60 zł/h, TURNSTILE.
+- Okna operatora i blokady szkolne pn–pt 7:30–16:00 na najbliższe 4 tygodnie.
+- Konta (hasło demo w README):
+  - `mosir@demo.pl` – super_admin
+  - `dyrektor.a@demo.pl` – school_admin szkoły A (Orlik Husarska + Sala SP A)
+  - `dyrektor.b@demo.pl` – school_admin szkoły B
+  - `jan@demo.pl`, `ola@demo.pl` – user
+  - `klub.siatka@demo.pl` – user (klub)
+- Kilka rezerwacji PAID, jedna PENDING, jedna EXPIRED, kilka zdarzeń i jeden otwarty alert.
+
+---
+
+## 9. Scenariusz demo (kolejność na speechu)
+
+1. **S1** (mobile) Jan rezerwuje Orlik Husarska wt 19–20 → płaci → bilet z PIN/QR → (zegar demo na wt 18:55) symulator: PIN na bramie → zielone, zdarzenie w pulpicie MOSiR.
+2. **S2** Ola rezerwuje i nie płaci → zegar +15 min → slot znów wolny, rezerwacja „wygasła”, kod nie istnieje.
+3. **S3** Dyrektor A dodaje blokadę na sobotę 9–14 → podgląd kolizji → zatwierdza → Jan dostaje powiadomienie w mobile → „przenieś” / „zwrot”.
+4. **S6** Symulator: 5 złych PIN-ów → alert w pulpicie MOSiR.
+5. **S7** Orlik nr 2, bateria 18% → alert + zadanie serwisu → MOSiR zdalnie otwiera / wydaje kod serwisowy.
+6. **Bonus: role** – MOSiR zaprasza nowego dyrektora → link → incognito → dyrektor widzi tylko swoją szkołę.
+7. (stretch) **S4** seria klubu.
+
+---
+
+## 10. Jakość (pod automatyczną analizę kodu)
+
+- TypeScript `strict`, ESLint + Prettier, zero `any`, zero sekretów w repo, `.env.example`.
+- Skrypty w root: `pnpm lint`, `pnpm typecheck`, `pnpm test` (pgTAP przez `supabase test db`).
+- Testy pgTAP (minimum): kolizja dwóch rezerwacji, wygaśnięcie PENDING, blokada szkoły przestawia rezerwację na TO_RESCHEDULE,
+  brak rezerwacji w czasie szkoły, ważność kodu w czasie, 5 złych prób → alert, RLS (dyrektor A nie widzi szkoły B), user nie wywoła `confirm_payment`.
+- Małe commity z sensownymi opisami. Typy DB generowane do `packages/shared`.
+- README: opis, architektura (diagram), uruchomienie krok po kroku, konta demo, scenariusze, linki do DECISIONS.md i AI_LOG.md.
+
+---
+
+## 11. Odpowiedzi na trudne pytania jury (do DECISIONS.md i speechu)
+
+1. **Dwie osoby na ten sam slot?** Decyduje baza, nie aplikacja: constraint EXCLUDE GiST na `tstzrange` + advisory lock na obiekt. Przegrany dostaje „termin właśnie zajęty”. Pokazujemy test.
+2. **Blokada 15 min?** PENDING z `expires_at`, wygaszanie leniwe przy każdym odczycie/zapisie + cron. Max 2 PENDING na konto. Kod powstaje dopiero po płatności, więc nie ma czego unieważniać.
+3. **Zamek bez połączenia?** Docelowo kody czasowe wgrywane do zamka z wyprzedzeniem (zamek sprawdza offline); unieważnienie czeka w kolejce, dlatego kody są krótkie i wydawane blisko terminu. Awaryjnie: kod serwisowy 30 min albo klucz awaryjny; dyspozytor dostaje alert „offline”. Transmisja: klucz per urządzenie, AES-128 + SHA-256, nonce przeciw replay.
+4. **5 obiektów vs 40?** Baza się nie zatka (indeksy per obiekt, GiST). Wąskie gardło to ludzie: 1 dyspozytor ≈ 2 obiekty (model Tarnowskie Góry), więc automatyka światła i zamków + priorytety alertów. Drugi limit: API chmury zamków.
+5. **Szkoła a reszta budynku?** Tryby dostępu (SELF_SERVICE / SELF_SERVICE_PATH / STAFFED) i ścieżka zamków per obiekt; obiekt, którego nie da się odciąć, nie jest samoobsługowy.
+6. **Rola AI?** AI generowało migracje i ekrany; weryfikowaliśmy testami pgTAP i ręcznym przejściem scenariuszy. Konkretne pomyłki AI w AI_LOG.md.
+
+---
+
+## 12. Plan pracy i kamienie milowe
+
+| Do | Cel |
+|---|---|
+| 13:00 | GitHub + Supabase Cloud + szkielet monorepo; Next i Expo startują puste; `.npmrc` hoisted; CI-skrypty lint/typecheck |
+| 15:00 | Migracje: schemat, constraint, `app_now()`, RPC rezerwacji i płatności, RLS, granty, seed, testy pgTAP kolizji |
+| 18:00 | **S1 end-to-end na telefonie** (checkpoint: jeśli mobile nie działa → przepływ użytkownika w responsywnym Next) |
+| 22:00 | S2 + S3 (blokada dyrektora, powiadomienia) |
+| 02:00 | S6 + S7 (pulpit MOSiR, alerty, symulator baterii, zdalne otwarcie) + zaproszenia adminów |
+| 08:30 | README, DECISIONS.md, AI_LOG.md, próba demo, **freeze** |
+| 10:00 | Link do repo zgłoszony |
+
+Podział na 3 strumienie po skończeniu migracji: **DB** (RPC, RLS, testy) · **Web** (/admin, /school, /simulator, /pay) · **Mobile**.
+
+### Pierwsze zadanie dla agenta
+1. Szkielet monorepo wg struktury z sekcji 3 (pnpm workspaces, `.npmrc` z `node-linker=hoisted`, `apps/web` Next.js TS + Tailwind, `apps/mobile` Expo Router TS, `packages/shared`).
+2. `supabase init`, pierwsza migracja: extension `btree_gist`, enumy, tabele z sekcji 4, constraint EXCLUDE, `settings` + `app_now()`.
+3. `seed.sql` z sekcji 8.
+4. README z instrukcją uruchomienia.
+Nie rób UI, dopóki migracja i seed nie przechodzą `supabase db reset`.
+
+---
+
+## 13. Dziennik decyzji
+
+- Nazwa aplikacji: **MosirManager** (zastępuje roboczą nazwę „PoDzwonku”).
+- Super admin = MOSiR (rola z briefu, nie wymyślona).
+- Jeden kod na rezerwację (PIN + QR), udostępniany przez organizatora. QR per uczestnik = następny krok (wymaga czytników/śluz, których brief nie zakłada dla Orlików).
+- Cena za obiekt za godzinę, nie za osobę; organizator odpowiada za grupę.
+- Logika w RPC Postgresa, nie w API Next – jedno źródło prawdy dla web i mobile.
+- Polling zamiast Realtime (mniej ryzyka na demo).
+- Bez deep linków i bez wysyłki maili (ryzyko na demo).
+- *(dopisuj kolejne decyzje tutaj)*
