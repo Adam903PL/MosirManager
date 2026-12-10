@@ -36,8 +36,8 @@
 ## Web B (Claude #2)
 | # | Zadanie | Scen. | Stan |
 |---|---|---|---|
-| WB1 | `/simulator`: obiekt → urządzenie, klawiatura PIN, pole tokenu QR, wynik zielony/czerwony (`validate_access` przez route handler z sekretem) | S1 S6 | |
-| WB2 | `/simulator`: suwak baterii, przełącznik online (`report_device_status`), zegar demo (+15 min, skok do daty, reset) | S2 S7 | |
+| WB1 | `/simulator`: obiekt → urządzenie, klawiatura PIN, pole tokenu QR, wynik zielony/czerwony (`validate_access` przez route handler z sekretem) | S1 S6 |✅ |
+| WB2 | `/simulator`: suwak baterii, przełącznik online (`report_device_status`), zegar demo (+15 min, skok do daty, reset) | S2 S7 |✅ |
 | WB3 | `/admin`: 5 kafelków obiektów (trwająca rezerwacja, urządzenia, bateria), lista alertów, log zdarzeń, polling 3 s | S6 S7 | |
 | WB4 | `/admin`: akcje – zdalne otwarcie, kod serwisowy, ACK alertu, zamknięcie zadania serwisu | S7 | |
 
