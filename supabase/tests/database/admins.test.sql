@@ -1,7 +1,7 @@
 -- D5: zaproszenia i zarządzanie administratorami szkół.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(17);
 
 create function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare v_id uuid;
@@ -80,6 +80,17 @@ select throws_ok($$select * from public.create_admin_invitation('jan@demo.pl', '
 select pg_temp.login('dyrektor.b@demo.pl');
 select throws_ok($$select * from public.preview_school_block('cccccccc-0000-4000-8000-000000000004', now() + interval '10 days', now() + interval '10 days 1 hour')$$,
                  '42501', null, 'zablokowany dyrektor traci dostęp');
+
+-- Prawdziwy Auth: INSERT bez invited_at, potem UPDATE invited_at (tak działa generateLink 'invite')
+select pg_temp.login('mosir@demo.pl');
+select * from public.create_admin_invitation('druga.dyrektorka@demo.pl', 'bbbbbbbb-0000-4000-8000-000000000002');
+reset role;
+insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
+values ('00000000-0000-0000-0000-000000000000', 'aaaaaaaa-0000-4000-8000-000000000096', 'authenticated', 'authenticated',
+        'druga.dyrektorka@demo.pl', '{}'::jsonb, now(), now());
+update auth.users set invited_at = now() where id = 'aaaaaaaa-0000-4000-8000-000000000096';
+select is((select role from public.profiles where id = 'aaaaaaaa-0000-4000-8000-000000000096'),
+          'school_admin'::public.app_role, 'rola nadana także, gdy Auth ustawia invited_at po założeniu konta');
 
 select * from finish();
 rollback;

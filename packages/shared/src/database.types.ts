@@ -512,6 +512,9 @@ isOneToOne: false
 "app_now":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"apply_admin_invitation":
+{ Args: { "p_email": string,"p_user_id": string }; Returns: undefined
+                           },
 "assert_bookable":
 { Args: { "p_end": string,"p_facility_id": string,"p_start": string }; Returns: undefined
                            },
