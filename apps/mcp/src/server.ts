@@ -322,17 +322,20 @@ export function createServer(db: SupabaseClient<Database>, userId: string, maxPl
         const message = error instanceof Error ? error.message : 'Płatność nie powiodła się.';
         try {
           unwrap(await db.rpc('cancel_reservation', { p_entry_id: created.entry_id }));
-        } catch {
+        } catch (cancelError) {
+          const cancelMessage =
+            cancelError instanceof Error ? cancelError.message : String(cancelError);
           return {
             isError: true,
             content: [
               {
                 type: 'text',
-                text: `${message} Nie udało się potwierdzić anulowania. Sprawdź my_reservations i wywołaj cancel_booking dla ${created.entry_id}. Nie powtarzaj zakupu.`,
+                text: `${message} Nie udało się potwierdzić anulowania (${cancelMessage}). Sprawdź my_reservations i wywołaj cancel_booking dla ${created.entry_id}. Nie powtarzaj zakupu.`,
               },
             ],
             structuredContent: {
               error: message,
+              cancel_error: cancelMessage,
               entry_id: created.entry_id,
               cleanup_required: true,
             },
@@ -345,14 +348,16 @@ export function createServer(db: SupabaseClient<Database>, userId: string, maxPl
       // Payment has succeeded. A ticket read failure must never be reported as a failed purchase.
       let code = null;
       let newBalance: number | null = null;
+      let readError: string | null = null;
       try {
         code = await credential(created.entry_id);
         newBalance = await balance();
-      } catch {
-        /* Recover with read-only tools. */
+      } catch (error) {
+        // The purchase stands; report the failed read instead of hiding it.
+        readError = error instanceof Error ? error.message : String(error);
       }
       return success(
-        `Opłacono ${quote.amount_pln} zł z salda. ${quote.facility.name}, ${formatTime(quote.start)} – ${formatTime(quote.end)} (${TIME_ZONE}). Rezerwacja: ${created.entry_id}. ${code ? `PIN: ${code.pin}, ważny ${formatTime(code.valid_from)} – ${formatTime(code.valid_to)}.` : 'Kod sprawdzisz przez my_reservations; dla wejścia z obsługą kod może nie być wymagany.'} ${newBalance === null ? 'Saldo sprawdzisz przez get_wallet.' : `Nowe saldo: ${newBalance} zł.`} ${entryMode(quote.facility)}.`,
+        `Opłacono ${quote.amount_pln} zł z salda. ${quote.facility.name}, ${formatTime(quote.start)} – ${formatTime(quote.end)} (${TIME_ZONE}). Rezerwacja: ${created.entry_id}. ${code ? `PIN: ${code.pin}, ważny ${formatTime(code.valid_from)} – ${formatTime(code.valid_to)}.` : 'Kod sprawdzisz przez my_reservations; dla wejścia z obsługą kod może nie być wymagany.'} ${newBalance === null ? 'Saldo sprawdzisz przez get_wallet.' : `Nowe saldo: ${newBalance} zł.`} ${entryMode(quote.facility)}.${readError ? ` Uwaga: nie udało się odczytać biletu lub salda (${readError}).` : ''}`,
         {
           entry_id: created.entry_id,
           payment_id: created.payment_id,
