@@ -1,7 +1,7 @@
 -- S7: bateria/offline → alerty i zadania serwisu; zdalne otwarcie, kod serwisowy, obsługa alertów.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(18);
 
 create function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare v_id uuid;
@@ -52,7 +52,7 @@ select is((select count(*) from public.audit_log where action = 'remote_open'), 
           'zdalne otwarcie trafia do audit_log');
 
 -- ── kod serwisowy ──
-select set_config('test.service_pin', pin, true)
+select set_config('test.service_pin', pin, true), set_config('test.service_qr', qr_token, true)
 from public.issue_service_code('cccccccc-0000-4000-8000-000000000002');
 reset role;
 select is((select v.granted from public.validate_access('dddddddd-0000-4000-8000-000000000021',
@@ -63,7 +63,10 @@ select public.validate_access('dddddddd-0000-4000-8000-000000000021',
 from generate_series(1, 5);
 select is((select v.granted from public.validate_access('dddddddd-0000-4000-8000-000000000021',
             (select secret from public.device_secrets where device_id = 'dddddddd-0000-4000-8000-000000000021'),
-            current_setting('test.service_pin')) v), true, 'kod serwisowy działa także w czasie lockoutu');
+            current_setting('test.service_pin')) v), false, 'w lockoucie PIN serwisowy NIE działa (nie da się go zgadywać)');
+select is((select v.granted from public.validate_access('dddddddd-0000-4000-8000-000000000021',
+            (select secret from public.device_secrets where device_id = 'dddddddd-0000-4000-8000-000000000021'),
+            current_setting('test.service_qr')) v), true, 'w lockoucie działa token QR kodu serwisowego');
 select pg_temp.set_clock(now() + interval '31 minutes');
 select is((select v.granted from public.validate_access('dddddddd-0000-4000-8000-000000000021',
             (select secret from public.device_secrets where device_id = 'dddddddd-0000-4000-8000-000000000021'),
