@@ -1,7 +1,7 @@
 -- Retencja: stare zdarzenia anonimizowane, stare przeczytane powiadomienia usuwane, świeże dane nietknięte.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(11);
 
 create function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare v_id uuid;
@@ -45,6 +45,19 @@ select is((select array_agg(title order by title) from public.notifications
           'usunięte jest tylko przeczytane powiadomienie starsze niż 90 dni');
 select is((public.purge_old_data()->>'events_anonymized')::int, 0, 'drugie wywołanie nie ma nic do zrobienia');
 select ok(not has_function_privilege('anon', 'public.purge_old_data()', 'execute'), 'anon nie uruchomi retencji');
+select ok(exists (select 1 from public.audit_log where action = 'purge_old_data'),
+          'każde uruchomienie retencji zostawia wpis w audit_log');
+
+-- Zegar demo 3 lata do przodu nie przyspiesza niszczenia danych, a MOSiR nie kasuje audit_log.
+insert into public.audit_log (actor_id, action, target_type, target_id, payload)
+values ('aaaaaaaa-0000-4000-8000-000000000001', 'remote_open', 'device', 'test', '{}');
+update public.settings set value = to_jsonb('1100 days'::text) where key = 'demo_time_offset';
+select pg_temp.login('mosir@demo.pl');
+select is((public.purge_old_data()->>'audit_deleted')::int, 0, 'MOSiR (z konta) nie usuwa wpisów audit_log');
+reset role;
+select is((select actor_id from public.events where at > now() - interval '2 days' and type = 'WRONG_CODE'
+           and payload->>'code_hint' = '48'), 'aaaaaaaa-0000-4000-8000-000000000004'::uuid,
+          'przesunięty zegar demo nie anonimizuje świeżych zdarzeń');
 
 select * from finish();
 rollback;
