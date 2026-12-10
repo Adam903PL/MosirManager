@@ -43,7 +43,7 @@ reset role;
 select is((select count(*) from public.access_credentials c join public.payments p on p.entry_id = c.entry_id
   where p.id = current_setting('test.payment2')::uuid), 0::bigint, 'porzucona płatność nie daje kodu');
 
-select ok(not has_function_privilege('anon', 'public.pay_reservation(uuid)', 'execute'), 'anon nie wywoła płatności');
+select ok(not has_function_privilege('anon', 'public.pay_reservation(uuid, text)', 'execute'), 'anon nie wywoła płatności');
 select ok(not has_function_privilege('authenticated', 'public.confirm_payment(uuid, text)', 'execute'), 'webhook bramki nadal tylko dla service_role');
 select * from finish();
 rollback;

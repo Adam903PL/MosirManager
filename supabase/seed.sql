@@ -183,3 +183,7 @@ begin
   values (v_alert, orlik_2, 'dddddddd-0000-4000-8000-000000000021', 'Wymień baterię w kłódce bramy (18%).');
 end;
 $$;
+
+-- ───────────────────────── saldo demo: Jan wpłacił 1000 zł ─────────────────────────
+insert into public.wallet_transactions (user_id, kind, amount_pln)
+values ('aaaaaaaa-0000-4000-8000-000000000004', 'TOP_UP', 1000);

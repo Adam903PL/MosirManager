@@ -493,6 +493,32 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"wallet_transactions": {
+                  Row: {
+                    "amount_pln": number,"created_at": string,"id": string,"kind": Database["public"]['Enums']["wallet_tx_kind"],"payment_id": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_pln": number,"created_at"?: string,"id"?: string,"kind": Database["public"]['Enums']["wallet_tx_kind"],"payment_id"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "amount_pln"?: number,"created_at"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["wallet_tx_kind"],"payment_id"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "wallet_transactions_payment_id_fkey"
+      columns: ["payment_id"]
+isOneToOne: false
+      referencedRelation: "payments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "wallet_transactions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -584,8 +610,13 @@ isOneToOne: false
               "display_name": string,"email": string,"school_ids": (string)[],"school_names": (string)[],"status": string,"user_id": string
             }[]
                            },
+"list_wallets":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "balance_pln": number,"display_name": string,"email": string,"last_tx_at": string,"user_id": string
+            }[]
+                           },
 "pay_reservation":
-{ Args: { "p_payment_id": string }; Returns: {
+{ Args: { "p_payment_id": string,"p_source"?: string }; Returns: {
               "entry_id": string,"payment_status": Database["public"]['Enums']["payment_status"]
             }[]
                            },
@@ -614,14 +645,20 @@ isOneToOne: false
 "set_demo_time":
 { Args: { "p_offset": string }; Returns: string
                            },
+"top_up_wallet":
+{ Args: { "p_amount_pln": number }; Returns: number
+                           },
 "validate_access":
 { Args: { "p_code": string,"p_device_id": string,"p_device_secret": string }; Returns: {
               "granted": boolean,"reason": string
             }[]
+                           },
+"wallet_balance":
+{ Args: Record<PropertyKey, never>; Returns: number
                            }
           }
           Enums: {
-            "access_mode": "SELF_SERVICE"|"SELF_SERVICE_PATH"|"STAFFED","alert_status": "OPEN"|"ACK"|"RESOLVED","app_role": "user"|"school_admin"|"super_admin","credential_kind": "BOOKING"|"SERIES"|"SERVICE","device_kind": "PADLOCK"|"DOOR_READER"|"TURNSTILE"|"ALARM_ZONE"|"LIGHT"|"INTERCOM","entry_kind": "SCHOOL_BLOCK"|"OPERATOR_BLOCK"|"RESERVATION","entry_status": "ACTIVE"|"PENDING"|"PAID"|"EXPIRED"|"CANCELLED"|"TO_RESCHEDULE"|"REFUNDED","event_type": "OPEN_OK"|"OPEN_DENIED"|"WRONG_CODE"|"ALERT_BRUTE_FORCE"|"ALERT_BATTERY"|"ALERT_OFFLINE"|"REMOTE_OPEN"|"SERVICE_CODE"|"LIGHT_ON"|"LIGHT_OFF"|"INTERCOM_CALL"|"BLOCK_CONFLICT","facility_type": "orlik"|"hall"|"pool","invitation_status": "pending"|"accepted"|"revoked","payment_status": "PENDING"|"PAID"|"EXPIRED"|"REFUNDED","task_status": "TODO"|"DONE"
+            "access_mode": "SELF_SERVICE"|"SELF_SERVICE_PATH"|"STAFFED","alert_status": "OPEN"|"ACK"|"RESOLVED","app_role": "user"|"school_admin"|"super_admin","credential_kind": "BOOKING"|"SERIES"|"SERVICE","device_kind": "PADLOCK"|"DOOR_READER"|"TURNSTILE"|"ALARM_ZONE"|"LIGHT"|"INTERCOM","entry_kind": "SCHOOL_BLOCK"|"OPERATOR_BLOCK"|"RESERVATION","entry_status": "ACTIVE"|"PENDING"|"PAID"|"EXPIRED"|"CANCELLED"|"TO_RESCHEDULE"|"REFUNDED","event_type": "OPEN_OK"|"OPEN_DENIED"|"WRONG_CODE"|"ALERT_BRUTE_FORCE"|"ALERT_BATTERY"|"ALERT_OFFLINE"|"REMOTE_OPEN"|"SERVICE_CODE"|"LIGHT_ON"|"LIGHT_OFF"|"INTERCOM_CALL"|"BLOCK_CONFLICT","facility_type": "orlik"|"hall"|"pool","invitation_status": "pending"|"accepted"|"revoked","payment_status": "PENDING"|"PAID"|"EXPIRED"|"REFUNDED","task_status": "TODO"|"DONE","wallet_tx_kind": "TOP_UP"|"PAYMENT"|"REFUND"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -741,7 +778,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "access_mode": ["SELF_SERVICE", "SELF_SERVICE_PATH", "STAFFED"],"alert_status": ["OPEN", "ACK", "RESOLVED"],"app_role": ["user", "school_admin", "super_admin"],"credential_kind": ["BOOKING", "SERIES", "SERVICE"],"device_kind": ["PADLOCK", "DOOR_READER", "TURNSTILE", "ALARM_ZONE", "LIGHT", "INTERCOM"],"entry_kind": ["SCHOOL_BLOCK", "OPERATOR_BLOCK", "RESERVATION"],"entry_status": ["ACTIVE", "PENDING", "PAID", "EXPIRED", "CANCELLED", "TO_RESCHEDULE", "REFUNDED"],"event_type": ["OPEN_OK", "OPEN_DENIED", "WRONG_CODE", "ALERT_BRUTE_FORCE", "ALERT_BATTERY", "ALERT_OFFLINE", "REMOTE_OPEN", "SERVICE_CODE", "LIGHT_ON", "LIGHT_OFF", "INTERCOM_CALL", "BLOCK_CONFLICT"],"facility_type": ["orlik", "hall", "pool"],"invitation_status": ["pending", "accepted", "revoked"],"payment_status": ["PENDING", "PAID", "EXPIRED", "REFUNDED"],"task_status": ["TODO", "DONE"]
+            "access_mode": ["SELF_SERVICE", "SELF_SERVICE_PATH", "STAFFED"],"alert_status": ["OPEN", "ACK", "RESOLVED"],"app_role": ["user", "school_admin", "super_admin"],"credential_kind": ["BOOKING", "SERIES", "SERVICE"],"device_kind": ["PADLOCK", "DOOR_READER", "TURNSTILE", "ALARM_ZONE", "LIGHT", "INTERCOM"],"entry_kind": ["SCHOOL_BLOCK", "OPERATOR_BLOCK", "RESERVATION"],"entry_status": ["ACTIVE", "PENDING", "PAID", "EXPIRED", "CANCELLED", "TO_RESCHEDULE", "REFUNDED"],"event_type": ["OPEN_OK", "OPEN_DENIED", "WRONG_CODE", "ALERT_BRUTE_FORCE", "ALERT_BATTERY", "ALERT_OFFLINE", "REMOTE_OPEN", "SERVICE_CODE", "LIGHT_ON", "LIGHT_OFF", "INTERCOM_CALL", "BLOCK_CONFLICT"],"facility_type": ["orlik", "hall", "pool"],"invitation_status": ["pending", "accepted", "revoked"],"payment_status": ["PENDING", "PAID", "EXPIRED", "REFUNDED"],"task_status": ["TODO", "DONE"],"wallet_tx_kind": ["TOP_UP", "PAYMENT", "REFUND"]
           }
         }
 } as const
