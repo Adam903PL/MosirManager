@@ -1,5 +1,11 @@
 # AI_LOG – co wygenerowało AI, jak sprawdziliśmy, gdzie się myliło
 
+Poprawka `/login` i `/school`: ostrzeżenia Next 16 podczas nawigacji wskazywały odczyty sesji i bazy
+w komponentach stron, mimo granicy Suspense w głównym layoucie. W kodzie nie było `useSearchParams`;
+zgodnie z lokalną dokumentacją `blocking-prerender-dynamic` dodaliśmy granice Suspense wewnątrz
+obu stron, przed komponentami wykonującymi odczyty. Granica w layoucie wystarczała przy pierwszym
+wejściu, ale nie zapewniała lokalnego stanu ładowania podczas nawigacji między stronami.
+
 | Kiedy | Co wygenerowało AI | Jak sprawdziliśmy | Pomyłka AI / poprawka |
 |---|---|---|---|
 | 10.12 | Szkielet monorepo, schemat bazy, RLS, seed | `supabase db reset`, logowanie przez API, zapytania jako Jan/anon/MOSiR, próba rezerwacji w czasie szkoły (23P01) | Wygenerowane typy DB zawierały komunikat błędu zamiast typów: CLI wziął `SUPABASE_DB_PASSWORD` (hasło Cloud) z `.env.local` także dla lokalnej bazy, a skrypt nadpisywał plik mimo błędu. Poprawka: zmiana nazwy zmiennej, zapis typów przez plik tymczasowy. |

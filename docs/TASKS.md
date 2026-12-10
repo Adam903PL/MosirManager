@@ -59,7 +59,7 @@
 | X4 | Świeży seed w Cloud przed demo + próba generalna S1→S7 | | |
 | X5 | Speech (problem, rozwiązanie, demo, wartość, następny krok) | Codex | ✅ |
 | X6 | README: demo rzeczywistego zaproszenia dyrektora po WA5 | Web B (Codex) | ✅ |
-| X7 | Lokalne granice Suspense dla `/login` i `/school` (Next 16) | Web B (Codex) | w toku |
+| X7 | Lokalne granice Suspense dla `/login` i `/school` (Next 16) | Web B (Codex) | ✅ |
 
 ## Pomysły (po MVP)
 

@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -7,11 +8,19 @@ import { monday, shiftDay, warsawDay, warsawInstant } from '@/lib/calendar-time'
 import { cn } from '@/lib/utils';
 import { BlockForm } from './block-form';
 
-export default async function SchoolPage({
-  searchParams,
-}: {
+type SchoolPageProps = {
   searchParams: Promise<{ facility?: string; week?: string }>;
-}) {
+};
+
+export default function SchoolPage(props: SchoolPageProps) {
+  return (
+    <Suspense fallback={<p role="status">Ładowanie kalendarza…</p>}>
+      <SchoolCalendar {...props} />
+    </Suspense>
+  );
+}
+
+async function SchoolCalendar({ searchParams }: SchoolPageProps) {
   const viewer = await getViewer();
   if (!viewer || !['school_admin', 'super_admin'].includes(viewer.role)) redirect('/');
   const query = await searchParams;
