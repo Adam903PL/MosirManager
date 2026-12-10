@@ -4,11 +4,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Database } from '@mosir/shared';
 
+import { CountdownRing } from '@/components/CountdownRing';
 import { Badge, Banner, Button, Card, LoadingState } from '@/components/ui';
-import { MonoFont, Spacing, useAppTheme } from '@/constants/theme';
+import { Spacing, useAppTheme } from '@/constants/theme';
 import {
   entryStatusLabel,
-  formatCountdownMmSs,
   formatPln,
   formatWarsawDateRange,
   parsePgTimestamp,
@@ -308,20 +308,11 @@ export default function ReservationSummaryScreen() {
       </Card>
 
       {isPending ? (
-        <Card>
+        <Card style={{ backgroundColor: theme.primarySoft }}>
           <Text style={[styles.timerLabel, { color: theme.textMuted }]}>
-            Czas na opłacenie rezerwacji
+            Termin zablokowany dla Ciebie
           </Text>
-          <Text
-            style={[
-              styles.timerValue,
-              {
-                color: remainingMs <= 60_000 ? theme.danger : theme.warning,
-                fontFamily: MonoFont,
-              },
-            ]}>
-            {formatCountdownMmSs(remainingMs)}
-          </Text>
+          <CountdownRing remainingMs={remainingMs} />
           <Text style={[styles.timerHint, { color: theme.textSecondary }]}>
             Slot jest zablokowany dla Ciebie na 15 minut (według zegara serwera). Po tym czasie
             wróci do puli.
