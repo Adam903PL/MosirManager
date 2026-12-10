@@ -78,3 +78,4 @@
 | Zadanie | Kto | Stan |
 |---|---|---|
 | Wspólne modele izometryczne i mobile UI | Codex (mobile) | W toku |
+| Web: tokeny, nagłówek, ekrany demo i modele izometryczne | Codex Web | W trakcie |
