@@ -135,7 +135,7 @@ export default function Home() {
               <p>Wt 19:00–20:00</p>
               <div className={styles.ticketPin}>
                 <span>Przykładowy PIN</span>
-                <b>482 913</b>
+                <b>741 826</b>
               </div>
               <div className={styles.ticketRoute}>
                 <LockKeyhole size={16} aria-hidden="true" /> Brama <span>→</span> Zaplecze
