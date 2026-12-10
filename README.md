@@ -72,6 +72,7 @@ na 4 tygodnie, rezerwacje PAID / PENDING / EXPIRED z kodami oraz otwarty alert b
 
 ## Dokumenty
 
+- [`docs/SPEECH.md`](docs/SPEECH.md) – polski speech, plan demo i pytania jury
 - [`CLAUDE.md`](CLAUDE.md) – pełny kontekst projektu i plan (czytany też przez agentów AI)
 - `docs/DECISIONS.md` – decyzje projektowe *(w przygotowaniu)*
 - `docs/AI_LOG.md` – co wygenerowało AI, jak sprawdziliśmy, gdzie się myliło *(w przygotowaniu)*

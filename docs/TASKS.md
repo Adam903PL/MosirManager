@@ -57,7 +57,7 @@
 | X2 | Web dostępny z telefonu: Railway https://web-production-bde6afe4.up.railway.app | Claude #1 | ✅ |
 | X3 | README: zrzuty, scenariusze demo krok po kroku | | |
 | X4 | Świeży seed w Cloud przed demo + próba generalna S1→S7 | | |
-| X5 | Speech (problem, rozwiązanie, demo, wartość, następny krok) | | |
+| X5 | Speech (problem, rozwiązanie, demo, wartość, następny krok) | Codex | ✅ |
 
 ## Kamienie milowe (11.12 freeze 8:30, repo 10:00)
 - **14:00** – WA1, WA2, M1, M2; DB: D4
