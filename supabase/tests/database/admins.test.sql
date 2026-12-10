@@ -1,7 +1,7 @@
 -- D5: zaproszenia i zarządzanie administratorami szkół.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(16);
 
 create function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare v_id uuid;
@@ -70,9 +70,12 @@ reset role;
 insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000000', 'aaaaaaaa-0000-4000-8000-000000000097', 'authenticated', 'authenticated',
         'podszywacz@demo.pl', '{}'::jsonb, now(), now());
+update auth.users set email_confirmed_at = now() where email = 'podszywacz@demo.pl';  -- autoconfirm
 select pg_temp.login('mosir@demo.pl');
 select throws_ok($$select * from public.create_admin_invitation('podszywacz@demo.pl', 'bbbbbbbb-0000-4000-8000-000000000001')$$,
-                 'P0001', null, 'konto z niepotwierdzonym e-mailem nie zostaje dyrektorem');
+                 'P0001', null, 'samodzielnie założone konto (nawet potwierdzone) nie zostaje dyrektorem przez zaproszenie');
+select throws_ok($$select * from public.create_admin_invitation('jan@demo.pl', 'bbbbbbbb-0000-4000-8000-000000000001')$$,
+                 'P0001', null, 'konto mieszkańca nie zostaje dyrektorem przez zaproszenie');
 
 select pg_temp.login('dyrektor.b@demo.pl');
 select throws_ok($$select * from public.preview_school_block('cccccccc-0000-4000-8000-000000000004', now() + interval '10 days', now() + interval '10 days 1 hour')$$,
