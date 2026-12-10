@@ -411,6 +411,7 @@ Nie rób UI, dopóki migracja i seed nie przechodzą `supabase db reset`.
 
 ## 14. Zasady pracy w repo (dla każdego agenta: Claude, Codex, Antigravity)
 
+- **Kto co robi: `docs/TASKS.md`** – wpisz się przy zadaniu, które bierzesz, i oznacz ✅ po skończeniu.
 - `AGENTS.md` to symlink do tego pliku. W `apps/web/AGENTS.md` i `apps/mobile/AGENTS.md` są wskazówki frameworków
   (Next 16 i Expo SDK 58 różnią się od danych treningowych – czytaj dokumentację z `node_modules`/docs.expo.dev).
 - **Migracje:** nowy plik w `supabase/migrations/` (nigdy nie edytuj już wypchniętego) → `pnpm db:reset` → `pnpm test` →

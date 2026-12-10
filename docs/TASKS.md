@@ -1,0 +1,67 @@
+# Tablica zadań MVP
+
+> Jedno źródło prawdy o tym, kto co robi. Bierzesz zadanie → wpisz się w kolumnie „Kto”, skończone → ✅.
+> Kontrakt RPC: `CLAUDE.md` sekcja 5. Nie ruszaj cudzego katalogu bez uzgodnienia.
+
+## Strumienie i właściciele
+
+| Strumień | Kto | Katalog |
+|---|---|---|
+| DB (RPC, RLS, testy, push do Cloud) | Claude #1 | `supabase/`, `packages/shared` |
+| Web A: logowanie, płatność, panel szkoły, zaproszenia | Codex | `apps/web` (`/login`, `/pay`, `/school`, `/admin/admins`) |
+| Web B: symulator, pulpit dyspozytora | Claude #2 (start po Web A-1) | `apps/web` (`/simulator`, `/admin`) |
+| Mobile | Antigravity | `apps/mobile` |
+
+## DB
+| # | Zadanie | Scen. | Kto | Stan |
+|---|---|---|---|---|
+| D1 | Schemat, RLS, seed | – | Claude #1 | ✅ |
+| D2 | Rezerwacja, płatność, wygasanie, zamki, zegar demo + testy | S1 S2 S6 | Claude #1 | ✅ |
+| D3 | Urządzenia, alerty, zdalne otwarcie, kod serwisowy + testy | S7 | Claude #1 | ✅ |
+| D4 | `preview_school_block`, `add_school_block` (72 h / awaryjna), `resolve_conflict`, powiadomienia, `add_operator_block` + testy | S3 | Claude #1 | |
+| D5 | Zaproszenia adminów: przyjęcie zaproszenia → rola + szkoła; blokada / przepięcie admina | rola | Claude #1 | |
+| D6 | (stretch) światło ON/OFF wokół rezerwacji | S8 | | |
+| D7 | (stretch) serie klubu `create_series` | S4 | | |
+
+## Web A (Codex)
+| # | Zadanie | Scen. | Stan |
+|---|---|---|---|
+| WA1 | shadcn/ui, layout, `/login`, proxy sesji, wpuszczanie do `/admin` i `/school` wg roli | – | |
+| WA2 | `/pay/[id]` mock bramki + route handler → `confirm_payment` (service role) | S1 S2 | |
+| WA3 | `/school`: kalendarz tygodnia obiektu (szkoła szara, rezerwacje kolor, wolne) | 01 | |
+| WA4 | `/school`: „Dodaj blokadę” → podgląd kolizji → zatwierdź (po D4) | S3 | |
+| WA5 | `/admin/admins`: zaproszenie (link do skopiowania), lista, blokada (po D5) | rola | |
+| WA6 | (P1) `/admin/reservations`: lista, anuluj/zwrot | – | |
+
+## Web B (Claude #2)
+| # | Zadanie | Scen. | Stan |
+|---|---|---|---|
+| WB1 | `/simulator`: obiekt → urządzenie, klawiatura PIN, pole tokenu QR, wynik zielony/czerwony (`validate_access` przez route handler z sekretem) | S1 S6 | |
+| WB2 | `/simulator`: suwak baterii, przełącznik online (`report_device_status`), zegar demo (+15 min, skok do daty, reset) | S2 S7 | |
+| WB3 | `/admin`: 5 kafelków obiektów (trwająca rezerwacja, urządzenia, bateria), lista alertów, log zdarzeń, polling 3 s | S6 S7 | |
+| WB4 | `/admin`: akcje – zdalne otwarcie, kod serwisowy, ACK alertu, zamknięcie zadania serwisu | S7 | |
+
+## Mobile (Antigravity)
+| # | Zadanie | Scen. | Stan |
+|---|---|---|---|
+| M1 | Usunięcie przykładów szablonu, logowanie, lista obiektów | S1 | |
+| M2 | Obiekt: opis, cena, ścieżka wejścia, tydzień wolnych slotów (`get_availability`) | S1 | |
+| M3 | Rezerwacja (godziny, osoby) → podsumowanie z timerem 15:00 z serwera → „Zapłać” (`/pay/[id]` w WebBrowser) → odświeżenie statusu | S1 S2 | |
+| M4 | Bilet: PIN + QR, ważność („aktywny za 2 h” / „aktywny” / „wygasł”), ścieżka wejścia, „Udostępnij” | S1 | |
+| M5 | Moje rezerwacje + powiadomienia o kolizji → „przenieś” / „zwrot” (po D4) | S3 | |
+
+## Dokumentacja i demo
+| # | Zadanie | Kto | Stan |
+|---|---|---|---|
+| X1 | `docs/DECISIONS.md` (podział czasu, kody, awarie, z czego zrezygnowaliśmy) | | |
+| X2 | Web dostępny z telefonu (IP w LAN albo deploy) – potrzebne do `/pay` | | |
+| X3 | README: zrzuty, scenariusze demo krok po kroku | | |
+| X4 | Świeży seed w Cloud przed demo + próba generalna S1→S7 | | |
+| X5 | Speech (problem, rozwiązanie, demo, wartość, następny krok) | | |
+
+## Kamienie milowe (11.12 freeze 8:30, repo 10:00)
+- **14:00** – WA1, WA2, M1, M2; DB: D4
+- **18:00** – S1 end-to-end na telefonie (M3, M4, WB1); jeśli mobile nie działa → przepływ w responsywnym Next
+- **22:00** – S2 na zegarze demo (WB2), S3 (WA3, WA4, M5); DB: D5
+- **02:00** – pulpit dyspozytora S6/S7 (WB3, WB4), zaproszenia (WA5)
+- **08:30** – X1–X5, freeze
