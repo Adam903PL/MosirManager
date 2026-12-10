@@ -433,6 +433,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"school_timetable": {
+                  Row: {
+                    "end_time": string,"facility_id": string,"id": string,"reason": string,"start_time": string,"weekday": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "end_time": string,"facility_id": string,"id"?: string,"reason"?: string,"start_time": string,"weekday": number
+                  }
+                  Update: {
+                    "end_time"?: string,"facility_id"?: string,"id"?: string,"reason"?: string,"start_time"?: string,"weekday"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "school_timetable_facility_id_fkey"
+      columns: ["facility_id"]
+isOneToOne: false
+      referencedRelation: "facilities"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"schools": {
                   Row: {
                     "address": string | null,"id": string,"name": string
@@ -586,6 +606,9 @@ isOneToOne: false
 "expire_pending":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"extend_school_timetable":
+{ Args: { "p_days"?: number }; Returns: number
+                           },
 "generate_pin":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -635,6 +658,9 @@ isOneToOne: false
 { Args: { "p_end": string,"p_facility_id": string,"p_start": string }; Returns: {
               "ends_at": string,"entry_id": string,"people_count": number,"starts_at": string,"status": Database["public"]['Enums']["entry_status"]
             }[]
+                           },
+"purge_old_data":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "remote_open":
 { Args: { "p_device_id": string,"p_emergency"?: boolean,"p_reason"?: string }; Returns: number
