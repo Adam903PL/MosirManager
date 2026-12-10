@@ -592,6 +592,9 @@ isOneToOne: false
 "remote_open":
 { Args: { "p_device_id": string,"p_reason"?: string }; Returns: number
                            },
+"remove_school_block":
+{ Args: { "p_block_id": string }; Returns: undefined
+                           },
 "report_device_status":
 { Args: { "p_battery_pct": number,"p_device_id": string,"p_device_secret": string,"p_online": boolean }; Returns: {
               "alert_id": string,"alert_type": Database["public"]['Enums']["event_type"]

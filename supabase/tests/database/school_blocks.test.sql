@@ -44,7 +44,7 @@ select is((select count(*) from public.calendar_entries where id = current_setti
 
 -- ── reguła 72 h (jutro 17–19, poza lekcjami) ──
 select throws_ok($$select * from public.add_school_block('cccccccc-0000-4000-8000-000000000003',
-  pg_temp.slot(5, 17, 0), pg_temp.slot(5, 19, 0), 'Apel')$$, 'P0001',
+  public.app_now() + interval '24 hours', public.app_now() + interval '26 hours', 'Apel')$$, 'P0001',
   'Zwykłą blokadę dodajesz co najmniej 72 h wcześniej. Na krótszy termin użyj blokady awaryjnej.',
   'zwykła blokada wymaga 72 h wyprzedzenia');
 select lives_ok($$select * from public.add_school_block('cccccccc-0000-4000-8000-000000000003',
@@ -55,9 +55,8 @@ select lives_ok($$select * from public.add_school_block('cccccccc-0000-4000-8000
 select is((select displaced from public.add_school_block('cccccccc-0000-4000-8000-000000000001',
             pg_temp.slot(6, 9), pg_temp.slot(6, 14), 'Dzień otwarty')),
           1, 'blokada przestawia 1 rezerwację');
-select throws_ok($$select * from public.add_school_block('cccccccc-0000-4000-8000-000000000001',
-  pg_temp.slot(6, 13), pg_temp.slot(6, 15), 'Turniej')$$, 'P0001',
-  'W tym czasie jest już inna blokada (szkoły lub MOSiR).', 'nakładające się blokady są odrzucane');
+select lives_ok($$select * from public.add_school_block('cccccccc-0000-4000-8000-000000000001',
+  pg_temp.slot(6, 13), pg_temp.slot(6, 15), 'Turniej')$$, 'nakładające się blokady szkoły są scalane');
 reset role;
 select is((select status from public.calendar_entries where id = current_setting('test.jan_entry')::uuid),
           'TO_RESCHEDULE'::public.entry_status, 'rezerwacja Jana czeka na zmianę terminu');
