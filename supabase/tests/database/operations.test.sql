@@ -1,7 +1,7 @@
 -- S7: bateria/offline → alerty i zadania serwisu; zdalne otwarcie, kod serwisowy, obsługa alertów.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(17);
 
 create function pg_temp.login(p_email text) returns void language plpgsql as $$
 declare v_id uuid;
@@ -58,6 +58,12 @@ reset role;
 select is((select v.granted from public.validate_access('dddddddd-0000-4000-8000-000000000021',
             (select secret from public.device_secrets where device_id = 'dddddddd-0000-4000-8000-000000000021'),
             current_setting('test.service_pin')) v), true, 'kod serwisowy otwiera zamek');
+select public.validate_access('dddddddd-0000-4000-8000-000000000021',
+  (select secret from public.device_secrets where device_id = 'dddddddd-0000-4000-8000-000000000021'), '000000')
+from generate_series(1, 5);
+select is((select v.granted from public.validate_access('dddddddd-0000-4000-8000-000000000021',
+            (select secret from public.device_secrets where device_id = 'dddddddd-0000-4000-8000-000000000021'),
+            current_setting('test.service_pin')) v), true, 'kod serwisowy działa także w czasie lockoutu');
 select pg_temp.set_clock(now() + interval '31 minutes');
 select is((select v.granted from public.validate_access('dddddddd-0000-4000-8000-000000000021',
             (select secret from public.device_secrets where device_id = 'dddddddd-0000-4000-8000-000000000021'),
