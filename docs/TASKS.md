@@ -30,8 +30,8 @@
 | WA2 | `/pay/[id]` mock bramki + route handler → `confirm_payment` (service role) | S1 S2 | ✅ |
 | WA3 | `/school`: kalendarz tygodnia obiektu (szkoła szara, rezerwacje kolor, wolne) | 01 | ✅ |
 | WA4 | `/school`: „Dodaj blokadę” → podgląd kolizji → zatwierdź (po D4) | S3 | ✅ |
-| WA5 | `/admin/admins`: zaproszenie (link do skopiowania), lista, blokada (po D5) | rola | |
-| WA6 | (P1) `/admin/reservations`: lista, anuluj/zwrot | – | |
+| WA5 | `/admin/admins`: zaproszenie (link do skopiowania), lista, blokada (po D5) | rola | ✅ Web B (Codex) |
+| WA6 | (P1) `/admin/reservations`: lista, anuluj/zwrot | – | ✅ Web B (Codex) |
 
 ## Web B (Claude #2)
 | # | Zadanie | Scen. | Stan |
