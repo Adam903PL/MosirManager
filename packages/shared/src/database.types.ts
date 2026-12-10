@@ -499,8 +499,21 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "app_now":
+            "add_operator_block":
+{ Args: { "p_end": string,"p_facility_id": string,"p_reason": string,"p_start": string }; Returns: {
+              "block_id": string,"displaced": number
+            }[]
+                           },
+"add_school_block":
+{ Args: { "p_emergency"?: boolean,"p_end": string,"p_facility_id": string,"p_reason": string,"p_start": string }; Returns: {
+              "block_id": string,"displaced": number
+            }[]
+                           },
+"app_now":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"assert_bookable":
+{ Args: { "p_end": string,"p_facility_id": string,"p_start": string }; Returns: undefined
                            },
 "assert_super_admin":
 { Args: Record<PropertyKey, never>; Returns: undefined
@@ -520,6 +533,9 @@ isOneToOne: false
 { Args: { "p_facility_id": string,"p_hours": number,"p_people": number,"p_start": string }; Returns: {
               "amount_pln": number,"entry_id": string,"expires_at": string,"payment_id": string,"server_now": string
             }[]
+                           },
+"displace_reservations":
+{ Args: { "p_actor_id": string,"p_facility_id": string,"p_period": unknown,"p_reason": string }; Returns: number
                            },
 "expire_pending":
 { Args: Record<PropertyKey, never>; Returns: number
@@ -549,6 +565,11 @@ isOneToOne: false
               "credential_id": string,"pin": string,"qr_token": string,"valid_to": string
             }[]
                            },
+"preview_school_block":
+{ Args: { "p_end": string,"p_facility_id": string,"p_start": string }; Returns: {
+              "ends_at": string,"entry_id": string,"people_count": number,"starts_at": string,"status": Database["public"]['Enums']["entry_status"]
+            }[]
+                           },
 "remote_open":
 { Args: { "p_device_id": string,"p_reason"?: string }; Returns: number
                            },
@@ -556,6 +577,9 @@ isOneToOne: false
 { Args: { "p_battery_pct": number,"p_device_id": string,"p_device_secret": string,"p_online": boolean }; Returns: {
               "alert_id": string,"alert_type": Database["public"]['Enums']["event_type"]
             }[]
+                           },
+"resolve_conflict":
+{ Args: { "p_entry_id": string,"p_new_start"?: string }; Returns: Database["public"]['Enums']["entry_status"]
                            },
 "set_alert_status":
 { Args: { "p_alert_id": string,"p_status": Database["public"]['Enums']["alert_status"] }; Returns: Database["public"]['Enums']["alert_status"]

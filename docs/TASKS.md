@@ -18,7 +18,7 @@
 | D1 | Schemat, RLS, seed | – | Claude #1 | ✅ |
 | D2 | Rezerwacja, płatność, wygasanie, zamki, zegar demo + testy | S1 S2 S6 | Claude #1 | ✅ |
 | D3 | Urządzenia, alerty, zdalne otwarcie, kod serwisowy + testy | S7 | Claude #1 | ✅ |
-| D4 | `preview_school_block`, `add_school_block` (72 h / awaryjna), `resolve_conflict`, powiadomienia, `add_operator_block` + testy | S3 | Claude #1 | |
+| D4 | `preview_school_block`, `add_school_block` (72 h / awaryjna), `resolve_conflict`, powiadomienia, `add_operator_block` + testy | S3 | Claude #1 | ✅ |
 | D5 | Zaproszenia adminów: przyjęcie zaproszenia → rola + szkoła; blokada / przepięcie admina | rola | Claude #1 | |
 | D6 | (stretch) światło ON/OFF wokół rezerwacji | S8 | | |
 | D7 | (stretch) serie klubu `create_series` | S4 | | |

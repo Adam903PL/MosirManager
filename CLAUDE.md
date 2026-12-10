@@ -212,11 +212,16 @@ Błędy: `error.message` jest po polsku i gotowe do pokazania w UI; `error.code`
 | `issue_service_code(p_facility_id, p_minutes = 30)` | super_admin | `[{ credential_id, pin, qr_token, valid_to }]` |
 | `set_alert_status(p_alert_id, p_status)` | super_admin | `'ACK'` / `'RESOLVED'` |
 | `complete_service_task(p_task_id)` | super_admin | void; rozwiązuje też alert zadania |
+| `preview_school_block(p_facility_id, p_start, p_end)` | admin szkoły obiektu / super_admin | `[{ entry_id, starts_at, ends_at, status, people_count }]` – kolidujące rezerwacje, bez zmian w danych |
+| `add_school_block(p_facility_id, p_start, p_end, p_reason, p_emergency = false)` | admin szkoły obiektu / super_admin | `[{ block_id, displaced }]`; zwykła ≥ 72 h wcześniej, awaryjna od razu; PAID → TO_RESCHEDULE + kod unieważniony + powiadomienie, PENDING → CANCELLED |
+| `add_operator_block(p_facility_id, p_start, p_end, p_reason)` | super_admin | `[{ block_id, displaced }]`; nie może wchodzić w czas szkoły |
+| `resolve_conflict(p_entry_id, p_new_start = null)` | właściciel | `'PAID'` (przeniesienie, ta sama długość, nowy kod) albo `'REFUNDED'` (null = zwrot) |
 
 Mock bramki: „Zapłać” → route handler → `confirm_payment`; „Anuluj” → nic nie robi (S2: rezerwacja wygaśnie po 15 min).
 Odczyty bez RPC (RLS): `facilities`, `operator_hours`, `access_paths`+`devices`, moje `calendar_entries`/`payments`/`access_credentials`, `notifications`, `settings`.
 Zamek: każdy nieważny kod → „Nieprawidłowy kod.” (bez zdradzania, czy PIN istnieje); 5 nieudanych prób na obiekcie w 10 min → alert + lockout całego obiektu do końca okna (komunikat „Zbyt wiele błędnych prób…”).
-Jeszcze NIE ma: `add_school_block`/`preview_school_block`/`resolve_conflict` (S3), `create_series` (S4).
+Powiadomienia: tabela `notifications` (RLS: własne; `read_at` można ustawić). Propozycje przeniesienia w mobile: `get_availability` dla tego obiektu.
+Jeszcze NIE ma: zaproszeń adminów (D5), `create_series` (S4).
 
 ### Reguły czasu i kodów
 - Sloty 60 min od pełnej godziny, rezerwacja 1–3 h. Strefa czasowa: **Europe/Warsaw** (uwaga na DST 28.03.2027).
