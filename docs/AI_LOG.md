@@ -6,7 +6,9 @@ przygotowało renderer native, motyw oraz ekrany. Typecheck i lint uruchamiano p
 filtr Orlików, wybór godziny Husarskiej, listę rezerwacji i opłacony bilet z QR/PIN.
 Kontrola widoku Expo Web 390 × 844 wykryła
 ostrzeżenie React: natywne właściwości dostępności SVG trafiały do DOM. Poprawka rozdziela
-`aria-hidden` dla web oraz `accessibilityElementsHidden` dla native. Eksport bundla nie zastępuje testu na telefonie.
+`aria-hidden` dla web oraz `accessibilityElementsHidden` dla native. Podgląd timera ujawnił też ostrzeżenie
+`transform-origin` w SVG na web; zastąpiono skrót `rotation/origin` standardowym `transform="rotate(...)"`.
+Eksport bundla nie zastępuje testu na telefonie.
 
 Poprawka `/login` i `/school`: ostrzeżenia Next 16 podczas nawigacji wskazywały odczyty sesji i bazy
 w komponentach stron, mimo granicy Suspense w głównym layoucie. W kodzie nie było `useSearchParams`;

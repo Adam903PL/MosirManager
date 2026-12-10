@@ -16,7 +16,7 @@ export function CountdownRing({ remainingMs }: { remainingMs: number }) {
         <Circle cx={62} cy={62} r={53} fill="none" stroke={theme.border} strokeWidth={5} />
         <Circle cx={62} cy={62} r={53} fill="none" stroke={color} strokeWidth={5} strokeLinecap="round"
           strokeDasharray={`${circumference} ${circumference}`} strokeDashoffset={circumference * (1 - progress)}
-          rotation={-90} origin="62, 62" />
+          transform="rotate(-90 62 62)" />
       </Svg>
       <Text style={[styles.value, { color, fontFamily: MonoFont }]}>{formatCountdownMmSs(remainingMs)}</Text>
     </View>
