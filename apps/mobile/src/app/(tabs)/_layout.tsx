@@ -8,6 +8,7 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
+        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
         tabBarActiveTintColor: theme.primary,
         tabBarInactiveTintColor: theme.textMuted,
         tabBarStyle: {
@@ -35,7 +36,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="reservations"
         options={{
-          title: 'Moje rezerwacje',
+          title: 'Bilety',
           tabBarIcon: ({ color, size }) => (
             <SymbolView
               name={{

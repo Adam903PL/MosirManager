@@ -11,6 +11,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { palette } from '@mosir/shared';
+import { IsoModel } from '@/components/IsoModel';
 import { Banner, Button, Card } from '@/components/ui';
 import { Radius, Spacing, useAppTheme } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
@@ -54,10 +56,12 @@ export default function LoginScreen() {
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled">
-          <View style={styles.header}>
-            <Text style={[styles.brandTag, { color: theme.primary }]}>MOSiR Lublin</Text>
-            <Text style={[styles.title, { color: theme.text }]}>MosirManager</Text>
-            <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+          <View style={[styles.header, { backgroundColor: palette.night }]}>
+            <Text style={[styles.brandTag, { color: palette.accent }]}>MOSiR / Lublin</Text>
+            <Text style={[styles.brandName, { color: palette.onPrimary }]}>MosirManager</Text>
+            <Text style={[styles.title, { color: palette.onPrimary }]}>Sport po <Text style={{ color: palette.accent }}>dzwonku.</Text></Text>
+            <IsoModel kind="orlik" height={135} />
+            <Text style={[styles.subtitle, { color: palette.onPrimary }]}>
               Rezerwuj szkolne Orliki, sale gimnastyczne i basen po lekcjach. Wejście kodem bez
               recepcji.
             </Text>
@@ -71,6 +75,7 @@ export default function LoginScreen() {
             <View style={styles.field}>
               <Text style={[styles.label, { color: theme.textSecondary }]}>Adres e-mail</Text>
               <TextInput
+                accessibilityLabel="Adres e-mail"
                 value={email}
                 onChangeText={setEmail}
                 placeholder="jan@demo.pl"
@@ -93,6 +98,7 @@ export default function LoginScreen() {
             <View style={styles.field}>
               <Text style={[styles.label, { color: theme.textSecondary }]}>Hasło</Text>
               <TextInput
+                accessibilityLabel="Hasło"
                 value={password}
                 onChangeText={setPassword}
                 placeholder="••••••••"
@@ -128,6 +134,8 @@ export default function LoginScreen() {
               {DEMO_ACCOUNTS.map((acc) => (
                 <Pressable
                   key={acc.email}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Zaloguj jako ${acc.label}, konto demo`}
                   disabled={submitting}
                   onPress={() => handleQuickDemo(acc.email)}
                   style={({ pressed }) => [
@@ -151,6 +159,7 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  brandName: { fontSize: 20, fontWeight: '800', letterSpacing: -0.5 },
   safe: {
     flex: 1,
   },
@@ -165,7 +174,9 @@ const styles = StyleSheet.create({
   },
   header: {
     gap: Spacing.xs,
-    paddingHorizontal: Spacing.xs,
+    padding: Spacing.lg,
+    borderRadius: 18,
+    overflow: 'hidden',
   },
   brandTag: {
     fontSize: 13,
@@ -174,7 +185,8 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   title: {
-    fontSize: 32,
+    fontSize: 38,
+    letterSpacing: -1.6,
     fontWeight: '800',
   },
   subtitle: {
@@ -220,6 +232,9 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.md,
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    minHeight: 48,
     justifyContent: 'space-between',
     alignItems: 'center',
   },
