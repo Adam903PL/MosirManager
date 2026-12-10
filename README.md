@@ -305,7 +305,7 @@ pnpm build         # produkcyjny build web
 ```
 
 Po poprawkach z nocy 10/11.12: **245 testów pgTAP w 17 plikach, wszystkie zielone**
-(wynik strumienia DB; liczba asercji potwierdzona w plikach). `pnpm test:unit`: **29/29 PASS**,
+(wynik strumienia DB; liczba asercji potwierdzona w plikach). `pnpm test:unit`: **32/32 PASS**,
 w tym 10 testów logiki mobile. Próba S1, S2, S3, S6 i S7 na Supabase Cloud po wdrożeniu web:
 **29/29 kroków PASS** (wynik koordynatora; nie zastępuje próby fizycznego telefonu).
 Powtórzenie próby: `pnpm rehearsal` uruchamia `scripts/rehearsal.mjs`, korzystając z konfiguracji

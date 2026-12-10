@@ -5,7 +5,7 @@ czas klikania trzeba zmierzyć na próbie. Instrukcji i Q&A nie czytamy w głów
 Kolejność poniżej jest wspólna z §9 [CLAUDE.md](../CLAUDE.md).
 
 Stan po poprawkach z nocy 10/11.12: **245 testów pgTAP w 17 plikach, wszystkie zielone** (wynik strumienia DB),
-**29/29 testów jednostkowych PASS** (`pnpm test:unit`, w tym 10 testów logiki mobile).
+**32/32 testów jednostkowych PASS** (`pnpm test:unit`, w tym 10 testów logiki mobile).
 Próba Cloud po wszystkich zmianach i wdrożeniu web: **29/29 kroków PASS — S1, S2, S3, S6, S7**
 (wynik koordynatora). Wynik nie zastępuje testu fizycznego telefonu, zamków ani prawdziwej bramki płatniczej.
 

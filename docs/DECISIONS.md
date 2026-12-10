@@ -6,7 +6,7 @@ Testy pgTAP sprawdzają kolizje, wygasanie, płatności, okna kodów, lockout, b
 uprawnienia, zaproszenia i obsługę urządzeń. Timer UI sprawdzamy osobno w aplikacji;
 pgTAP nie sprawdza działania harmonogramu crona ani fizycznego wyjścia ewakuacyjnego.
 Po poprawkach z nocy 10/11.12: **245 testów pgTAP w 17 plikach, wszystkie zielone** (wynik strumienia DB).
-Sprawdzenie `pnpm test:unit`: **29/29 PASS**, w tym 10 testów logiki mobile. Próba S1, S2, S3, S6 i S7
+Sprawdzenie `pnpm test:unit`: **32/32 PASS**, w tym 10 testów logiki mobile. Próba S1, S2, S3, S6 i S7
 na Supabase Cloud po wdrożeniu web: **29/29 kroków PASS** (wynik koordynatora). Integracja sprzętowa pozostaje projektem.
 
 ---
