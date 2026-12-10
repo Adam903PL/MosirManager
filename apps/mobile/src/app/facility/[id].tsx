@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { MAX_RESERVATION_HOURS, type Database } from '@mosir/shared';
 
+import { IsoModel } from '@/components/IsoModel';
 import { Badge, Banner, Button, Card, LoadingState, type BadgeTone } from '@/components/ui';
 import { Radius, Spacing, useAppTheme } from '@/constants/theme';
 import {
@@ -157,6 +158,7 @@ export default function FacilityDetailScreen() {
   const [facility, setFacility] = useState<FacilityDetail | null>(null);
   const [accessPath, setAccessPath] = useState<AccessPathItem[]>([]);
   const [dayGroups, setDayGroups] = useState<DayGroup[]>([]);
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<SlotItem | null>(null);
   const [hours, setHours] = useState(1);
   const [people, setPeople] = useState(1);
@@ -299,7 +301,9 @@ export default function FacilityDetailScreen() {
 
         {facility ? (
           <>
-            <Card>
+            <Card style={{ padding: 0, overflow: 'hidden' }}>
+              <IsoModel kind={facility.type} height={160} />
+              <View style={{ padding: Spacing.lg, gap: Spacing.sm }}>
               <View style={styles.badgesRow}>
                 <Badge label={facilityTypeLabel(facility.type)} tone="primary" />
                 <Badge
@@ -338,10 +342,11 @@ export default function FacilityDetailScreen() {
                   </Text>
                 </View>
               </View>
+              </View>
             </Card>
 
             <Card>
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Ścieżka wejścia</Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={[styles.sectionTitle, { color: theme.text }]}>Ścieżka wejścia</Text><IsoModel kind="entry" width={90} height={65} /></View>
               {accessPath.length > 0 ? (
                 <View style={styles.pathList}>
                   {accessPath.map((step) => (
@@ -374,12 +379,22 @@ export default function FacilityDetailScreen() {
 
             <View style={styles.slotsSection}>
               <Text style={[styles.sectionTitle, { color: theme.text }]}>
-                Wolne terminy (najbliższe 7 dni)
+                Wybierz termin
               </Text>
               <Text style={[styles.mutedText, { color: theme.textSecondary }]}>
-                Godziny w strefie czasowej Lublin (Europe/Warsaw). Wybierz godzinę rozpoczęcia:
+                Pokazujemy wyłącznie wolne godziny. Czas lokalny: Lublin.
               </Text>
 
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>
+                {dayGroups.map(group => {
+                  const active = (selectedDay ?? dayGroups[0]?.dateKey) === group.dateKey;
+                  return <Pressable key={group.dateKey} accessibilityRole="button" accessibilityState={{ selected: active }}
+                    onPress={() => setSelectedDay(group.dateKey)} style={[styles.dayButton, { backgroundColor: active ? theme.primary : theme.surface, borderColor: theme.border }]}>
+                    <Text style={{ color: active ? theme.primaryText : theme.text, fontSize: 13, fontWeight: '700' }}>{group.label}</Text>
+                  </Pressable>;
+                })}
+              </ScrollView>
+              <View style={styles.legend}><View style={[styles.legendDot, { backgroundColor: theme.successSoft, borderColor: theme.success }]} /><Text style={{ fontSize: 12, color: theme.textSecondary }}>Wolne</Text><View style={[styles.legendDot, { backgroundColor: theme.primary }]} /><Text style={{ fontSize: 12, color: theme.textSecondary }}>Wybrane</Text></View>
               {dayGroups.length === 0 ? (
                 <Card>
                   <Text style={[styles.mutedText, { color: theme.textSecondary }]}>
@@ -387,7 +402,7 @@ export default function FacilityDetailScreen() {
                   </Text>
                 </Card>
               ) : (
-                dayGroups.map((group) => (
+                dayGroups.filter(group => group.dateKey === (selectedDay ?? dayGroups[0]?.dateKey)).map((group) => (
                   <Card key={group.dateKey}>
                     <Text style={[styles.dayHeader, { color: theme.text }]}>{group.label}</Text>
                     <View style={styles.slotsGrid}>
@@ -396,11 +411,14 @@ export default function FacilityDetailScreen() {
                         return (
                           <Pressable
                             key={slot.slotStart}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: isSelected }}
+                            accessibilityLabel={`${formatWarsawTime(slot.startDate)}, wolny termin`}
                             onPress={() => handleSelectSlot(slot)}
                             style={({ pressed }) => [
                               styles.slotPill,
                               {
-                                backgroundColor: isSelected ? theme.primary : theme.surfaceMuted,
+                                backgroundColor: isSelected ? theme.primary : theme.successSoft,
                                 borderColor: isSelected ? theme.primary : theme.border,
                                 opacity: pressed ? 0.8 : 1,
                               },
@@ -408,7 +426,7 @@ export default function FacilityDetailScreen() {
                             <Text
                               style={[
                                 styles.slotText,
-                                { color: isSelected ? theme.primaryText : theme.text },
+                                { color: isSelected ? theme.primaryText : theme.success },
                               ]}>
                               {formatWarsawTime(slot.startDate)}
                             </Text>
@@ -452,6 +470,9 @@ export default function FacilityDetailScreen() {
                   return (
                     <Pressable
                       key={h}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${h} godziny`}
+                      accessibilityState={{ selected: active, disabled: !allowed }}
                       disabled={!allowed}
                       onPress={() => setHours(h)}
                       style={[
@@ -481,6 +502,8 @@ export default function FacilityDetailScreen() {
               </Text>
               <View style={styles.stepperRow}>
                 <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Zmniejsz liczbę osób"
                   disabled={people <= 1}
                   onPress={() => setPeople((p) => Math.max(1, p - 1))}
                   style={[
@@ -495,6 +518,8 @@ export default function FacilityDetailScreen() {
                 </Pressable>
                 <Text style={[styles.peopleCount, { color: theme.text }]}>{people}</Text>
                 <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Zwiększ liczbę osób"
                   disabled={people >= facility.capacity}
                   onPress={() => setPeople((p) => Math.min(facility.capacity, p + 1))}
                   style={[
@@ -523,6 +548,9 @@ export default function FacilityDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  dayButton: { borderWidth: 1, borderRadius: 9, paddingHorizontal: 13, minHeight: 52, justifyContent: 'center' },
+  legend: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  legendDot: { width: 13, height: 13, borderRadius: 3, borderWidth: 1 },
   screen: {
     flex: 1,
   },
@@ -540,7 +568,8 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   title: {
-    fontSize: 24,
+    fontSize: 29,
+    letterSpacing: -1,
     fontWeight: '800',
   },
   schoolText: {
@@ -673,7 +702,7 @@ const styles = StyleSheet.create({
   },
   hourBtn: {
     minWidth: 44,
-    height: 38,
+    height: 44,
     borderRadius: Radius.sm,
     borderWidth: 1,
     alignItems: 'center',
@@ -689,8 +718,8 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   stepBtn: {
-    width: 38,
-    height: 38,
+    width: 44,
+    height: 44,
     borderRadius: Radius.sm,
     borderWidth: 1,
     alignItems: 'center',
