@@ -6,7 +6,20 @@ import { createAdminClient } from '@/lib/supabase/admin';
 // Klient nie podaje kwoty, właściciela ani docelowego statusu.
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const origin = request.headers.get('origin');
-  if (origin && origin !== new URL(request.url).origin)
+  // Za reverse proxy request.url może wskazywać wewnętrzny host Next.
+  // Przeglądarka wysyła publiczną domenę w Host i Origin.
+  let allowedOrigin = !origin;
+  if (origin) {
+    try {
+      const source = new URL(origin);
+      allowedOrigin =
+        ['http:', 'https:'].includes(source.protocol) &&
+        source.host === request.headers.get('host');
+    } catch {
+      allowedOrigin = false;
+    }
+  }
+  if (!allowedOrigin)
     return NextResponse.json({ error: 'Niedozwolone źródło żądania.' }, { status: 403 });
   const { id } = await params;
   if (!z.uuid().safeParse(id).success)
