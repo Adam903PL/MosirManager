@@ -150,18 +150,20 @@ export function PaymentSheet({
   const amount = formatPln(amountPln);
   const [balance, setBalance] = useState<number | null>(null);
   const [balanceLoading, setBalanceLoading] = useState(true);
+  const [balanceError, setBalanceError] = useState<string | null>(null);
   const [selection, setSelection] = useState<PaymentSource | null>(null);
   const sufficient = balance !== null && balance >= amountPln;
-  const source = sufficient ? (selection ?? 'WALLET') : 'CARD';
+  const source = selection ?? (sufficient ? 'WALLET' : null);
   const [paidSource, setPaidSource] = useState<PaymentSource | null>(null);
   const submitting = useRef(false);
   const mounted = useRef(false);
   useEffect(() => {
     let active = true;
     mounted.current = true;
-    void supabase.rpc('wallet_balance').then(({ data }) => {
+    void supabase.rpc('wallet_balance').then(({ data, error }) => {
       if (active) {
-        setBalance(data);
+        setBalance(error ? null : data);
+        setBalanceError(error?.message ?? null);
         setBalanceLoading(false);
       }
     });
@@ -185,7 +187,8 @@ export function PaymentSheet({
   }, [phase, onPaid]);
 
   async function confirm() {
-    if (submitting.current || remainingMs <= 0) return;
+    if (submitting.current || remainingMs <= 0 || !source || (source === 'WALLET' && !sufficient))
+      return;
     submitting.current = true;
     setState({ phase: 'processing' });
     try {
@@ -199,7 +202,8 @@ export function PaymentSheet({
           const refreshed = await supabase.rpc('wallet_balance');
           if (!mounted.current) return;
           setBalance(refreshed.data);
-          setSelection('CARD');
+          setBalanceError(refreshed.error?.message ?? null);
+          setSelection(null);
         }
         setState({
           phase: error.message.startsWith('Czas na płatność minął') ? 'expired' : 'error',
@@ -211,6 +215,7 @@ export function PaymentSheet({
           const refreshed = await supabase.rpc('wallet_balance');
           if (!mounted.current) return;
           setBalance(refreshed.data);
+          setBalanceError(refreshed.error?.message ?? null);
         }
         setState({ phase: 'success' });
       } else {
@@ -300,6 +305,11 @@ export function PaymentSheet({
                     variant={source === 'WALLET' ? 'primary' : 'secondary'}
                     onPress={() => setSelection('WALLET')}
                   />
+                  {balanceError && (
+                    <Text accessibilityRole="alert" style={styles.error}>
+                      Nie udało się pobrać salda: {balanceError}
+                    </Text>
+                  )}
                   <Button
                     title="Karta demo"
                     accessibilityRole="radio"
@@ -352,7 +362,7 @@ export function PaymentSheet({
             {(phase === 'ready' || phase === 'error') && (
               <Button
                 title={phase === 'error' ? 'Spróbuj ponownie' : `Potwierdź i zapłać ${amount}`}
-                disabled={balanceLoading}
+                disabled={balanceLoading || !source || (source === 'WALLET' && !sufficient)}
                 onPress={confirm}
               />
             )}
