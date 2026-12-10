@@ -58,7 +58,7 @@ insert into public.facilities (id, school_id, name, type, capacity, access_mode,
   ('cccccccc-0000-4000-8000-000000000004', 'bbbbbbbb-0000-4000-8000-000000000002', 'Sala gimnastyczna SP B', 'hall', 40, 'STAFFED', 120, true,
    'Wejście przez szkołę – w czasie rezerwacji jest obecny pracownik.'),
   ('cccccccc-0000-4000-8000-000000000005', 'bbbbbbbb-0000-4000-8000-000000000003', 'Basen przyszkolny', 'pool', 6, 'STAFFED', 60, true,
-   'Rezerwacja jednego toru (do 6 osób). Wejście z ratownikiem.');
+   'Rezerwacja całego basenu (do 6 osób). Wejście z ratownikiem. Rezerwacja torów to następny krok.');
 
 -- okno operatora: pn–pt 16–22, sob–nd 8–22
 insert into public.operator_hours (facility_id, weekday, open_time, close_time)
