@@ -544,6 +544,9 @@ isOneToOne: false
 "assert_bookable":
 { Args: { "p_end": string,"p_facility_id": string,"p_start": string }; Returns: undefined
                            },
+"assert_lesson_override":
+{ Args: { "p_action": string,"p_during_lesson": boolean,"p_emergency": boolean,"p_reason": string }; Returns: undefined
+                           },
 "assert_super_admin":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
@@ -574,6 +577,9 @@ isOneToOne: false
               "amount_pln": number,"entry_id": string,"expires_at": string,"payment_id": string,"server_now": string
             }[]
                            },
+"demo_payments_enabled":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "displace_reservations":
 { Args: { "p_actor_id": string,"p_facility_id": string,"p_period": unknown,"p_reason": string }; Returns: number
                            },
@@ -601,7 +607,7 @@ isOneToOne: false
 { Args: { "p_entry_id": string,"p_facility_id": string,"p_kind": Database["public"]['Enums']["credential_kind"],"p_valid_from": string,"p_valid_to": string }; Returns: string
                            },
 "issue_service_code":
-{ Args: { "p_facility_id": string,"p_minutes"?: number }; Returns: {
+{ Args: { "p_emergency"?: boolean,"p_facility_id": string,"p_minutes"?: number,"p_reason"?: string }; Returns: {
               "credential_id": string,"pin": string,"qr_token": string,"valid_to": string
             }[]
                            },
@@ -626,7 +632,7 @@ isOneToOne: false
             }[]
                            },
 "remote_open":
-{ Args: { "p_device_id": string,"p_reason"?: string }; Returns: number
+{ Args: { "p_device_id": string,"p_emergency"?: boolean,"p_reason"?: string }; Returns: number
                            },
 "remove_school_block":
 { Args: { "p_block_id": string }; Returns: undefined
@@ -638,6 +644,9 @@ isOneToOne: false
                            },
 "resolve_conflict":
 { Args: { "p_entry_id": string,"p_new_start"?: string }; Returns: Database["public"]['Enums']["entry_status"]
+                           },
+"school_time_overlaps":
+{ Args: { "p_facility_id": string,"p_period": unknown }; Returns: boolean
                            },
 "set_alert_status":
 { Args: { "p_alert_id": string,"p_status": Database["public"]['Enums']["alert_status"] }; Returns: Database["public"]['Enums']["alert_status"]
