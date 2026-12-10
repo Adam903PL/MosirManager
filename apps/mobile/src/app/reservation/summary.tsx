@@ -15,6 +15,7 @@ import {
   parseTstzrange,
 } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
+import { reservationRemainingMs, serverClockOffset } from '@/lib/booking';
 import { confirmAction } from '@/lib/confirm';
 
 type EntryStatus = Database['public']['Enums']['entry_status'];
@@ -70,7 +71,7 @@ function buildInitialSummary(params: SummaryParams): SummaryState | null {
     amountPln: Number(params.amountPln) || 0,
     status: 'PENDING',
     expiresAtMs: Number.isNaN(expiresAtMs) ? null : expiresAtMs,
-    clockOffsetMs: serverMs - Date.now(),
+    clockOffsetMs: serverClockOffset(serverMs, Date.now()),
   };
 }
 
@@ -130,7 +131,7 @@ async function fetchSummaryFromServer(
       amountPln: payment?.amount_pln ?? 0,
       status: row.status,
       expiresAtMs,
-      clockOffsetMs: serverNowMs - Date.now(),
+      clockOffsetMs: serverClockOffset(serverNowMs, Date.now()),
     },
     error: null,
   };
@@ -217,7 +218,7 @@ export default function ReservationSummaryScreen() {
 
   const remainingMs =
     summary && summary.status === 'PENDING' && summary.expiresAtMs !== null
-      ? Math.max(0, summary.expiresAtMs - (nowTickMs + summary.clockOffsetMs))
+      ? reservationRemainingMs(summary.expiresAtMs, summary.clockOffsetMs, nowTickMs)
       : 0;
 
   useEffect(() => {

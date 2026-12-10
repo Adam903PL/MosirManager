@@ -5,14 +5,12 @@ import QRCode from 'react-native-qrcode-svg';
 import { palette, type Database } from '@mosir/shared';
 import { IsoModel } from '@/components/IsoModel';
 
-import { Badge, Banner, Button, Card, LoadingState, type BadgeTone } from '@/components/ui';
+import { Badge, Banner, Button, Card, LoadingState } from '@/components/ui';
 import { MonoFont, Radius, Spacing, useAppTheme } from '@/constants/theme';
 import {
   accessModeLabel,
   deviceKindLabel,
-  entryStatusLabel,
   facilityTypeLabel,
-  formatDurationUntil,
   formatPinDisplay,
   formatPln,
   formatWarsawDateHeader,
@@ -22,6 +20,7 @@ import {
   parseTstzrange,
 } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
+import { getValidityState } from '@/lib/booking';
 import { confirmAction } from '@/lib/confirm';
 import { sortRescheduleOptions } from '@/lib/reschedule';
 
@@ -274,60 +273,6 @@ async function fetchTicketData(entryId: string): Promise<LoadedTicketResult> {
       appNowMs,
     },
     error: null,
-  };
-}
-
-function getValidityState(ticket: TicketData): {
-  label: string;
-  detail: string;
-  tone: BadgeTone;
-} {
-  if (ticket.status !== 'PAID') {
-    return {
-      label: entryStatusLabel(ticket.status),
-      detail:
-        ticket.status === 'TO_RESCHEDULE'
-          ? 'Szkoła zajęła ten termin. Wybierz nowy termin poniżej albo zwrot pieniędzy.'
-          : 'Rezerwacja nie jest aktywna – kod dostępu nie obowiązuje.',
-      tone:
-        ticket.status === 'PENDING'
-          ? 'warning'
-          : ticket.status === 'REFUNDED'
-            ? 'neutral'
-            : 'danger',
-    };
-  }
-  const cred = ticket.credential;
-  if (!cred || cred.revokedAt !== null) {
-    return {
-      label: 'Kod unieważniony',
-      detail: 'Brak aktywnego kodu dostępu dla tej rezerwacji.',
-      tone: 'danger',
-    };
-  }
-
-  const nowMs = ticket.appNowMs;
-  const fromMs = cred.validFrom.getTime();
-  const toMs = cred.validTo.getTime();
-
-  if (nowMs < fromMs) {
-    return {
-      label: `aktywny za ${formatDurationUntil(fromMs - nowMs)}`,
-      detail: `Kod działa od ${formatWarsawTime(cred.validFrom)} (10 min przed startem) do ${formatWarsawTime(cred.validTo)}.`,
-      tone: 'primary',
-    };
-  }
-  if (nowMs < toMs) {
-    return {
-      label: 'aktywny',
-      detail: `Kod działa teraz – ważny jeszcze ${formatDurationUntil(toMs - nowMs)} (do ${formatWarsawTime(cred.validTo)}).`,
-      tone: 'success',
-    };
-  }
-  return {
-    label: 'wygasł',
-    detail: `Ważność kodu zakończyła się o ${formatWarsawTime(cred.validTo)}.`,
-    tone: 'neutral',
   };
 }
 
