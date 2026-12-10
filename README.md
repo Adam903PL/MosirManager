@@ -2,7 +2,7 @@
 
 System, przez który MOSiR Lublin po lekcjach udostępnia mieszkańcom szkolne obiekty sportowe (Orliki, sale, basen).
 Mieszkaniec rezerwuje cały obiekt na godzinę, płaci z salda lub kartą demo (mock), dostaje kod PIN/QR i wchodzi bez recepcji przez symulowane zamki.
-Saldo można doładować kwotą 10–2000 zł (maksymalne saldo po doładowaniu: 5000 zł); anulowanie opłaconej z salda rezerwacji zwraca środki na saldo.
+Przy włączonych płatnościach demo saldo można doładować kwotą 10–2000 zł (maksymalne saldo po doładowaniu: 5000 zł); anulowanie opłaconej z salda rezerwacji zwraca środki na saldo.
 Szkoła zarządza swoim czasem, MOSiR jest operatorem i dyspozytorem.
 
 Projekt na hackathon „Sport po dzwonku” (MOSiR Lublin × Techni Schools, 10–11.12.2026).
@@ -21,7 +21,7 @@ Publiczny [landing `/`](https://web-production-bde6afe4.up.railway.app/) przedst
 Web i mobile mają wspólny jasny motyw oraz modele izometryczne według [makiety UI](docs/design/makieta-ui.html);
 tokeny kolorów i dane modeli są współdzielone w `@mosir/shared`.
 Po zalogowaniu dyrektor trafia do `/school`, MOSiR do `/admin`, a mieszkaniec do `/rezerwacje` z informacją o aplikacji mobilnej.
-Rezerwacja i płatność odbywają się w aplikacji mobilnej. „Zapłać” pozwala wybrać saldo lub kartę demo i uruchamia animację płatności symulowanej
+Rezerwacja i płatność są dostępne w aplikacji mobilnej oraz przez asystenta MCP (tylko saldo). „Zapłać” pozwala wybrać saldo lub kartę demo i uruchamia animację płatności symulowanej
 i RPC `pay_reservation`, po którym aplikacja pokazuje bilet; bez otwierania bramki w przeglądarce.
 
 ## Architektura
@@ -31,15 +31,40 @@ flowchart LR
   M[apps/mobile<br/>Expo · mieszkaniec] -->|supabase-js + RLS| DB[(Supabase<br/>Postgres + Auth)]
   W[apps/web<br/>Next.js · /admin /school /simulator] -->|@supabase/ssr + RLS| DB
   W -->|service role: zaproszenia, symulator| DB
+  A[apps/mcp<br/>asystent mieszkańca · stdio] -->|sesja mieszkańca + RLS · saldo| DB
   S[packages/shared<br/>typy DB, stałe] -.-> M
   S -.-> W
 ```
 
-- **Logika biznesowa w Postgresie** (funkcje RPC) – jedno źródło prawdy dla web i mobile.
+- **Logika biznesowa w Postgresie** (funkcje RPC) – jedno źródło prawdy dla web, mobile i MCP.
 - **Kolizje pilnuje baza:** constraint `EXCLUDE USING gist` na `tstzrange` – dwa aktywne wpisy na jednym obiekcie
   nie mogą się nakładać, a czas szkoły to aktywny `SCHOOL_BLOCK`, więc rezerwacja w czasie lekcji jest niemożliwa.
-- **RLS na każdej tabeli.** Klient tylko czyta, każdy zapis idzie przez RPC sprawdzające rolę.
-- Monorepo pnpm: `apps/web`, `apps/mobile`, `packages/shared`, `supabase/`.
+- **RLS na każdej tabeli.** Zmiany biznesowe idą przez RPC sprawdzające uprawnienia; klient może bezpośrednio zmienić tylko własną nazwę i oznaczyć powiadomienie jako przeczytane.
+- Monorepo pnpm: `apps/web`, `apps/mobile`, `apps/mcp`, `packages/shared`, `supabase/`.
+
+## Co nowego po ocenie
+
+- **Płatności demo za przełącznikiem:** `settings.demo_payments` ma w seedzie `true`.
+  Przy `false` baza odrzuca kartę demo i doładowania, a mobile je ukrywa; płatność z salda działa.
+  Produkcyjna integracja karty wymaga webhooka bramki wywołującego `confirm_payment` jako service role.
+- **Ochrona lekcji:** zdalne otwarcie i kod serwisowy nachodzący na czas szkoły wymagają trybu
+  „Awaryjnie” i powodu. Szkoła widzi takie zdarzenie na czerwono w `/school`, bez danych organizatorów.
+- **Limity:** najwyżej 5 nadchodzących rezerwacji PENDING/PAID z końcem w przyszłości,
+  w tym najwyżej 2 nieopłacone. Blokada per użytkownik chroni limit przy równoległych zakupach na różnych obiektach.
+- **Raport dla gminy:** `/admin/raport`, zakres do 92 dni, CSV i druk; KPI pulpitu za dziś i 7 dni.
+  Godziny udostępnione to okno operatora minus czas szkoły i blokady. Wykorzystanie sumy to
+  suma godzin opłaconych rezerwacji / suma godzin udostępnionych, a nie średnia procentów obiektów.
+  Raport pokazuje też przychód, opłacone/anulowane/wygasłe rezerwacje, otwarcia kodem i incydenty (alerty).
+  Cel +50% oznacza bazę × 1,5: seed 30% → cel 45%. Baza jest założeniem do potwierdzenia z gminą,
+  nie wynikiem pomiaru. Dyrektor ma raport swoich obiektów w `/school`; salda są w `/admin/salda`.
+- **Światło S8:** start opłaconej rezerwacji włącza światło, 5 min po końcu ostatniej wyłącza.
+  Rezerwacje jedna po drugiej nie gaszą światła. Automatykę woła `expire_pending` (cron co minutę,
+  operacje rezerwacji i zegar demo); stan widać na kafelkach i w symulatorze.
+- **Plan lekcji:** reguła tygodniowa i codzienny cron dosuwający blokady na 28 dni, podgląd w `/school`.
+- **Retencja:** codzienny `purge_old_data()` anonimizuje zdarzenia po 12 mies., usuwa przeczytane
+  powiadomienia po 90 dniach; audit log po 24 mies. usuwa tylko cron. Każde uruchomienie zostawia ślad.
+  Granice liczone są od `recorded_at` i prawdziwego `now()` — świadomy wyjątek od zegara demo,
+  aby jego przesunięcie nie usuwało śladów działań.
 
 ## Uruchomienie
 
@@ -63,8 +88,9 @@ Aplikacje demo łączą się z **Supabase Cloud**. Można uruchomić cały syste
 3. W `apps/mobile/.env.local`, zgodnie z sekcją mobile w `.env.example`, ustaw
    `EXPO_PUBLIC_SUPABASE_URL` i `EXPO_PUBLIC_SUPABASE_ANON_KEY` (płatność jest w aplikacji, adres web nie jest potrzebny).
    Dla telefonu w tej samej sieci Wi-Fi użyj adresu LAN komputera zamiast `127.0.0.1`:
-   np. `http://192.168.1.10:55321` dla Supabase i `http://192.168.1.10:3000` dla web.
-   Dopuść połączenia do tych portów w zaporze. Na komputerze można użyć lokalnego API URL ze statusu.
+   np. `http://192.168.1.10:55321` dla Supabase. Dopuść połączenia do tego portu w zaporze.
+   Mobile nie wymaga adresu Next. Panel operatora otwierany na telefonie ma osobny adres
+   `http://192.168.1.10:3000`. Na komputerze można użyć lokalnego API URL ze statusu.
 4. Wykonaj `pnpm db:reset`, następnie uruchom `pnpm dev:web` i `pnpm dev:mobile`.
    Zaloguj się kontami demo z tabeli poniżej. Po zmianie zmiennych zrestartuj aplikacje.
 
@@ -107,9 +133,10 @@ Hasło dla wszystkich kont: `demo1234`.
 | `klub.siatka@demo.pl`        | klub sportowy                                  |
 
 Seed (daty względem dnia uruchomienia): 5 obiektów z urządzeniami i ścieżkami wejścia, czas szkoły pn–pt 7:30–16:00
-na 4 tygodnie, rezerwacje PAID / PENDING / EXPIRED z kodami oraz otwarty alert baterii (Orlik nr 2, 18%).
+na początkowe 4 tygodnie i reguły tygodniowe `school_timetable`, rezerwacje PAID / PENDING / EXPIRED z kodami oraz otwarty alert baterii (Orlik nr 2, 18%).
 Start rezerwacji i przeniesienia jest ograniczony w bazie do 21 dni od czasu serwera (`app_now()`);
-dostępność stosuje ten sam limit. Harmonogram trzeba odnawiać.
+dostępność stosuje ten sam limit, a mobile pokazuje 3 tygodnie. Codzienny cron wywołuje
+`extend_school_timetable(28)`, więc plan lekcji jest stale dosuwany do przodu; `/school` pokazuje reguły bez edytora.
 
 ## Scenariusze demo krok po kroku
 
@@ -147,9 +174,9 @@ unieważnionych kodów ani blokad. Daty w seedzie zależą od dnia jego uruchomi
 
 ### Saldo – płatność i zwrot
 
-1. Na świeżym seedzie Jan (`jan@demo.pl`) ma **1000 zł**. MOSiR otwiera `/admin` → **„Salda mieszkańców”**: e-mail, nazwa, saldo i czas ostatniej operacji w Europe/Warsaw.
+1. Na świeżym seedzie Jan (`jan@demo.pl`) ma **1000 zł**. MOSiR otwiera `/admin/salda` → **„Salda mieszkańców”**: e-mail, nazwa, saldo i czas ostatniej operacji w Europe/Warsaw.
 2. Jan rezerwuje przyszłą wolną godzinę Husarskiej za 80 zł i wybiera płatność **z salda**. Po opłaceniu ma bilet z PIN/QR, a saldo wynosi **920 zł**. MOSiR widzi źródło **„Saldo”** w `/admin/reservations` (dla karty: **„Karta demo”**).
-3. MOSiR w `/admin/reservations` anuluje tę rezerwację i potwierdza zwrot. Kod traci ważność; po odświeżeniu `/admin` saldo Jana znów wynosi **1000 zł**. W bazie zwrot dopisuje operację do księgi, zamiast usuwać obciążenie.
+3. MOSiR w `/admin/reservations` anuluje tę rezerwację i potwierdza zwrot. Kod traci ważność; po odświeżeniu `/admin/salda` saldo Jana znów wynosi **1000 zł**. W bazie zwrot dopisuje operację do księgi, zamiast usuwać obciążenie.
 
 ### S2 – porzucona płatność i zwolnienie terminu
 
@@ -161,9 +188,10 @@ unieważnionych kodów ani blokad. Daty w seedzie zależą od dnia jego uruchomi
    potem zamknij płatność bez potwierdzania. Rezerwacja nadal oczekuje na płatność i wygaśnie po 15 minutach.
    Nie używaj mobilnego **„Anuluj rezerwację”**: ten przycisk od razu anuluje wpis, zamiast pokazać wygaśnięcie.
 3. **MOSiR (`mosir@demo.pl`, `demo1234`), web `/simulator` lub `/admin`:** kliknij
-   **„+15 min”**. **Ola, mobile:** kliknij **„Odśwież status płatności”** albo odśwież
+   **„+15 min”**. **Ola, mobile:** kliknij **„Odśwież status”** albo odśwież
    zakładkę **„Bilety”** (ekran **„Moje rezerwacje”**) gestem przeciągnięcia w dół. Zobaczysz **„Wygasła”** i informację,
-   że nie wydano kodu dostępu.
+   że nie wydano kodu dostępu. Podsumowanie obsługuje też przeciągnięcie w dół
+   i samo synchronizuje stan oraz czas serwera co 15 sekund.
 4. **Ola, mobile → „Obiekty” → „Orlik nr 2”:** odśwież dostępność gestem w dół.
    Ten sam termin znów będzie wolny. Użyj świeżej rezerwacji, jeśli seedowa oczekująca płatność już wygasła.
 
@@ -268,13 +296,16 @@ Przy uruchomionym lokalnym Supabase (`pnpm db:start`) i bazie po migracjach oraz
 
 ```bash
 pnpm test          # supabase test db – testy pgTAP
+pnpm test:unit     # logika mobile, web i MCP (bez resetu bazy)
 pnpm typecheck     # TypeScript w workspace
 pnpm lint          # lint web i mobile
 pnpm build         # produkcyjny build web
 ```
 
-Po migracjach audytu: **151 testów pgTAP zielonych, CI na GitHubie zielone**.
-Próba S1, S2, S3, S6 i S7 na Supabase Cloud po migracjach: **30/30 kroków przez API i web**.
+Po poprawkach z nocy 10/11.12: **245 testów pgTAP w 17 plikach, wszystkie zielone**
+(wynik strumienia DB; liczba asercji potwierdzona w plikach). `pnpm test:unit`: **29/29 PASS**,
+w tym 10 testów logiki mobile. Próba S1, S2, S3, S6 i S7 na Supabase Cloud po wdrożeniu web:
+**29/29 kroków PASS** (wynik koordynatora; nie zastępuje próby fizycznego telefonu).
 Powtórzenie próby: `pnpm rehearsal` uruchamia `scripts/rehearsal.mjs`, korzystając z konfiguracji
 `apps/mobile/.env.local` (lub tych samych zmiennych środowiskowych) i działającego web z symulatorem zamków:
 `REHEARSAL_WEB_URL=https://web-production-bde6afe4.up.railway.app pnpm rehearsal`.
@@ -290,8 +321,11 @@ Testy pgTAP sprawdzają logikę bazy i uprawnienia:
 - blokady szkoły wypełniające luki, zdejmowanie ich części z ochroną planu lekcji, kolizje i unieważnienie kodu;
 - powiadomienia, przeniesienie, automatyczny zwrot nierozwiązanej kolizji oraz limit startu 21 dni;
 - zaproszenia, przypisania i blokowanie administratorów oraz ochronę przed przejęciem roli;
-- RLS: izolację szkół, prywatność rezerwacji i kodów oraz odmowę wywołania płatności przez mieszkańca;
-- raportowanie baterii i łączności, alerty, zdalne otwarcie i zadania serwisowe.
+- RLS: izolację szkół, prywatność rezerwacji i kodów oraz odmowę bezpośredniego wywołania `confirm_payment` przez mieszkańca;
+- raportowanie baterii i łączności, alerty, zdalne otwarcie i zadania serwisowe;
+- przełącznik płatności demo, ochronę lekcji, limit 5 rezerwacji i blokadę per użytkownik;
+- raport pilotażu, światło, dosuwanie planu lekcji i retencję na prawdziwym zegarze;
+- basen: tryb STAFFED, limit 6 osób, 60 zł/h, brak ścieżki zamków i odmowę otwarcia innego obiektu.
 
 Scenariusze powyżej służą osobnej próbie całego przepływu na telefonie i w przeglądarce;
 pgTAP nie sprawdza samych kliknięć ani renderowania ekranów.
