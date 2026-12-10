@@ -584,6 +584,11 @@ isOneToOne: false
               "display_name": string,"email": string,"school_ids": (string)[],"school_names": (string)[],"status": string,"user_id": string
             }[]
                            },
+"pay_reservation":
+{ Args: { "p_payment_id": string }; Returns: {
+              "entry_id": string,"payment_status": Database["public"]['Enums']["payment_status"]
+            }[]
+                           },
 "preview_school_block":
 { Args: { "p_end": string,"p_facility_id": string,"p_start": string }; Returns: {
               "ends_at": string,"entry_id": string,"people_count": number,"starts_at": string,"status": Database["public"]['Enums']["entry_status"]
