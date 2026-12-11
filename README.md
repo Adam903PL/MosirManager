@@ -9,11 +9,16 @@ Projekt na hackathon „Sport po dzwonku” (MOSiR Lublin × Techni Schools, 10�
 
 ## Panele i adresy
 
-| Panel      | Dla kogo i do czego                                                                       | Uruchomienie / adres                                                  |
-| ---------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Użytkownik | Mieszkaniec rezerwuje cały obiekt, płaci i otrzymuje bilet z PIN/QR.                      | `pnpm dev:mobile`, potem zeskanuj QR terminala w Expo Go.             |
-| Szkoła     | Dyrektor widzi kalendarz swoich obiektów i dodaje blokady z podglądem kolizji.            | [Panel szkoły](https://web-production-bde6afe4.up.railway.app/school) |
-| MOSiR      | Dyspozytor obserwuje urządzenia, alerty, zdarzenia i salda mieszkańców; obsługuje dostęp. | [Panel MOSiR](https://web-production-bde6afe4.up.railway.app/admin)   |
+| Panel      | Dla kogo i do czego                                                                       | Uruchomienie / adres                                                                                                                           |
+| ---------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Użytkownik | Mieszkaniec rezerwuje cały obiekt, płaci i otrzymuje bilet z PIN/QR.                      | [Aplikacja w przeglądarce](https://mobile-web-production-c2bc0193.up.railway.app) (telefon lub komputer); lokalnie `pnpm dev:mobile` + Expo Go |
+| Szkoła     | Dyrektor widzi kalendarz swoich obiektów i dodaje blokady z podglądem kolizji.            | [Panel szkoły](https://web-production-bde6afe4.up.railway.app/school)                                                                          |
+| MOSiR      | Dyspozytor obserwuje urządzenia, alerty, zdarzenia i salda mieszkańców; obsługuje dostęp. | [Panel MOSiR](https://web-production-bde6afe4.up.railway.app/admin)                                                                            |
+
+Aplikację mieszkańca można otworzyć bez instalacji pod adresem
+**https://mobile-web-production-c2bc0193.up.railway.app** (Expo Web, ten sam kod co w Expo Go; konto `jan@demo.pl`).
+Plik instalacyjny na Androida (APK, podgląd przez EAS Build): [strona budowania w Expo](https://expo.dev/accounts/adam903pl/projects/mosir-manager/builds/c9b1fce4-3b43-41a6-aaf4-742a28b41752).
+Na iPhone'a w MVP działa wersja w przeglądarce albo Expo Go; TestFlight wymaga konta Apple Developer i przeglądu.
 
 Web: [logowanie](https://web-production-bde6afe4.up.railway.app/login) oraz
 [symulator urządzeń](https://web-production-bde6afe4.up.railway.app/simulator).
