@@ -16,6 +16,7 @@ import {
 } from '@modelcontextprotocol/sdk/server/auth/router.js';
 import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js';
 import {
+  InvalidClientMetadataError,
   InvalidGrantError,
   InvalidTokenError,
 } from '@modelcontextprotocol/sdk/server/auth/errors.js';
@@ -29,6 +30,7 @@ import type {
   OAuthClientInformationFull,
   OAuthTokens,
 } from '@modelcontextprotocol/sdk/shared/auth.js';
+import { isAllowedRedirect } from './logic.js';
 import { createServer, type QuoteStore } from './server.js';
 
 function required(name: string): string {
@@ -49,6 +51,10 @@ if (!Number.isFinite(MAX_PLN) || MAX_PLN <= 0) {
 const ACCESS_TTL_S = 3600;
 const CODE_TTL_MS = 5 * 60 * 1000;
 const LOGIN_TTL_MS = 10 * 60 * 1000;
+// Limity /login (rejestrację, autoryzację i token ogranicza już router SDK).
+const MAX_TRIES_PER_LOGIN = 5;
+const IP_WINDOW_MS = 15 * 60 * 1000;
+const MAX_FAILS_PER_IP = 20;
 const token = () => randomBytes(32).toString('base64url');
 
 type Resident = {
@@ -61,8 +67,23 @@ type Resident = {
 const clients = new Map<string, OAuthClientInformationFull>();
 const pendingLogins = new Map<
   string,
-  { client: OAuthClientInformationFull; params: AuthorizationParams; at: number }
+  { client: OAuthClientInformationFull; params: AuthorizationParams; at: number; tries: number }
 >();
+const failuresByIp = new Map<string, { count: number; since: number }>();
+
+function ipLimited(ip: string): boolean {
+  const entry = failuresByIp.get(ip);
+  return !!entry && Date.now() - entry.since < IP_WINDOW_MS && entry.count >= MAX_FAILS_PER_IP;
+}
+
+function recordFailure(ip: string) {
+  const entry = failuresByIp.get(ip);
+  if (!entry || Date.now() - entry.since >= IP_WINDOW_MS) {
+    failuresByIp.set(ip, { count: 1, since: Date.now() });
+  } else {
+    entry.count += 1;
+  }
+}
 const codes = new Map<
   string,
   { clientId: string; params: AuthorizationParams; userId: string; at: number }
@@ -74,6 +95,12 @@ const residents = new Map<string, Resident>();
 const clientsStore: OAuthRegisteredClientsStore = {
   getClient: (clientId) => clients.get(clientId),
   registerClient: (client) => {
+    const rejected = client.redirect_uris.find((uri) => !isAllowedRedirect(uri));
+    if (rejected !== undefined || client.redirect_uris.length === 0) {
+      throw new InvalidClientMetadataError(
+        'Dozwolone są tylko adresy powrotu Claude (claude.ai, claude.com) i lokalne (localhost).',
+      );
+    }
     const full: OAuthClientInformationFull = {
       ...client,
       client_id: randomUUID(),
@@ -108,11 +135,11 @@ const provider: OAuthServerProvider = {
   },
   async authorize(client, params, res) {
     const id = token();
-    pendingLogins.set(id, { client, params, at: Date.now() });
+    pendingLogins.set(id, { client, params, at: Date.now(), tries: 0 });
     res
       .status(200)
       .type('html')
-      .send(loginPage(id, client.client_name ?? 'Claude', null));
+      .send(loginPage(id, new URL(params.redirectUri).host, null));
   },
   async challengeForAuthorizationCode(_client, code) {
     const entry = codes.get(code);
@@ -157,7 +184,7 @@ const escapeHtml = (value: string) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c,
   );
 
-function loginPage(id: string, clientName: string, error: string | null): string {
+function loginPage(id: string, redirectHost: string, error: string | null): string {
   return `<!doctype html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Połącz z MosirManager</title>
@@ -176,12 +203,13 @@ button{font-size:16px;font-weight:700;padding:14px;border:0;border-radius:999px;
 </style></head><body><main>
 <header><p>MosirManager / Lublin</p><h1>Połącz asystenta z kontem</h1></header>
 <form method="post" action="/login">
-<p class="note"><strong>${escapeHtml(clientName)}</strong> będzie mógł sprawdzać terminy, Twoje saldo i rezerwacje oraz kupować z salda (jednorazowo najwyżej ${MAX_PLN} zł), zawsze po Twoim potwierdzeniu kwoty.</p>
+<p class="note">Asystent Claude będzie mógł sprawdzać terminy, Twoje saldo i rezerwacje oraz kupować z salda (jednorazowo najwyżej ${MAX_PLN} zł), zawsze po Twoim potwierdzeniu kwoty.</p>
 ${error ? `<div class="err">${escapeHtml(error)}</div>` : ''}
 <input type="hidden" name="id" value="${escapeHtml(id)}">
 <label>E-mail<input name="email" type="email" autocomplete="username" required></label>
 <label>Hasło<input name="password" type="password" autocomplete="current-password" required></label>
 <button type="submit">Zaloguj i połącz</button>
+<p class="note">Po zalogowaniu wrócisz do: <strong>${escapeHtml(redirectHost)}</strong>. Jeśli to nie jest Claude, przerwij.</p>
 <p class="note">Hasło trafia tylko do logowania MosirManager; asystent działa z uprawnieniami Twojego konta.</p>
 </form></main></body></html>`;
 }
@@ -205,12 +233,33 @@ app.post('/login', express.urlencoded({ extended: false }), async (req: Request,
     res.status(400).type('text').send('Logowanie wygasło. Wróć do Claude i połącz się ponownie.');
     return;
   }
-  const clientName = pending.client.client_name ?? 'Claude';
+  const ip = req.ip ?? 'unknown';
+  if (ipLimited(ip)) {
+    res
+      .status(429)
+      .type('text')
+      .send('Zbyt wiele nieudanych logowań. Spróbuj ponownie za 15 minut.');
+    return;
+  }
+  const redirectHost = new URL(pending.params.redirectUri).host;
+  const fail = (status: number, message: string) => {
+    recordFailure(ip);
+    pending.tries += 1;
+    if (pending.tries >= MAX_TRIES_PER_LOGIN) {
+      pendingLogins.delete(id);
+      res.status(429).type('text').send('Zbyt wiele prób. Wróć do Claude i połącz się ponownie.');
+      return;
+    }
+    res
+      .status(status)
+      .type('html')
+      .send(loginPage(id, redirectHost, message));
+  };
   if (!email || !password) {
     res
       .status(400)
       .type('html')
-      .send(loginPage(id, clientName, 'Podaj e-mail i hasło.'));
+      .send(loginPage(id, redirectHost, 'Podaj e-mail i hasło.'));
     return;
   }
   const db = createClient<Database>(SUPABASE_URL, SUPABASE_KEY, {
@@ -218,10 +267,7 @@ app.post('/login', express.urlencoded({ extended: false }), async (req: Request,
   });
   const { data, error } = await db.auth.signInWithPassword({ email: email.trim(), password });
   if (error || !data.user) {
-    res
-      .status(401)
-      .type('html')
-      .send(loginPage(id, clientName, 'Nieprawidłowy e-mail lub hasło.'));
+    fail(401, 'Nieprawidłowy e-mail lub hasło.');
     return;
   }
   const { data: profile, error: profileError } = await db
@@ -229,12 +275,19 @@ app.post('/login', express.urlencoded({ extended: false }), async (req: Request,
     .select('blocked_at')
     .eq('id', data.user.id)
     .maybeSingle();
-  if (profileError || !profile || profile.blocked_at) {
+  if (profileError) {
     await db.auth.signOut({ scope: 'local' });
+    console.error('Odczyt profilu przy logowaniu MCP nie powiódł się:', profileError.message);
     res
-      .status(403)
+      .status(503)
       .type('html')
-      .send(loginPage(id, clientName, 'To konto nie ma dostępu do MosirManagera.'));
+      .send(loginPage(id, redirectHost, 'Nie udało się sprawdzić konta. Spróbuj ponownie.'));
+    return;
+  }
+  if (!profile || profile.blocked_at) {
+    // Ten sam komunikat co przy złym haśle: strona nie zdradza, że hasło do zablokowanego konta było poprawne.
+    await db.auth.signOut({ scope: 'local' });
+    fail(401, 'Nieprawidłowy e-mail lub hasło.');
     return;
   }
 
@@ -258,6 +311,18 @@ app.post('/login', express.urlencoded({ extended: false }), async (req: Request,
   if (pending.params.state !== undefined) target.searchParams.set('state', pending.params.state);
   res.redirect(target.toString());
 });
+
+// Sprzątanie wygasłych logowań, kodów, tokenów i liczników prób.
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, value] of pendingLogins)
+    if (now - value.at > LOGIN_TTL_MS) pendingLogins.delete(key);
+  for (const [key, value] of codes) if (now - value.at > CODE_TTL_MS) codes.delete(key);
+  for (const [key, value] of accessTokens)
+    if (value.expiresAt * 1000 < now) accessTokens.delete(key);
+  for (const [key, value] of failuresByIp)
+    if (now - value.since >= IP_WINDOW_MS) failuresByIp.delete(key);
+}, 60_000).unref();
 
 const sessions = new Map<string, { transport: StreamableHTTPServerTransport; userId: string }>();
 const bearer = requireBearerAuth({

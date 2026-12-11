@@ -129,3 +129,23 @@ export function formatTime(iso: string) {
     timeStyle: 'short',
   }).format(new Date(iso));
 }
+
+/**
+ * Rejestracja dynamiczna jest otwarta, więc bez listy dozwolonych adresów ktoś mógłby zarejestrować klienta
+ * z własnym adresem powrotu, podesłać mieszkańcowi link logowania i przejąć kod (zakupy z jego salda).
+ * Dopuszczamy tylko callbacki Claude (web, telefon) oraz lokalne (Claude Desktop, Claude Code).
+ */
+const ALLOWED_REDIRECT_HOSTS = new Set(['claude.ai', 'claude.com']);
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+export function isAllowedRedirect(uri: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(uri);
+  } catch {
+    return false;
+  }
+  const host = url.hostname.toLowerCase();
+  if (url.protocol === 'https:' && ALLOWED_REDIRECT_HOSTS.has(host)) return true;
+  return (url.protocol === 'http:' || url.protocol === 'https:') && LOCAL_HOSTS.has(host);
+}

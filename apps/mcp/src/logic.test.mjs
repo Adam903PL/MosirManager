@@ -8,6 +8,7 @@ const {
   findFacility,
   checkPurchase,
   readConfig,
+  isAllowedRedirect,
 } = require('../dist/apps/mcp/src/logic.js');
 
 test('Warsaw time is independent of host timezone, including DST boundaries', () => {
@@ -76,4 +77,25 @@ test('startup checks missing environment, forbids privileged keys, validates the
   assert.throws(() => readConfig({ ...env, MOSIR_SUPABASE_ANON_KEY: privileged }), /anon/);
   assert.throws(() => readConfig({ ...env, MOSIR_SUPABASE_ANON_KEY: 'sb_secret_nope' }), /anon/);
   assert.throws(() => readConfig({ ...env, MOSIR_SUPABASE_URL: 'http://example.com' }), /HTTPS/);
+});
+
+test('remote OAuth accepts only Claude and local redirect URIs', () => {
+  for (const uri of [
+    'https://claude.ai/api/mcp/auth_callback',
+    'https://claude.com/api/mcp/auth_callback',
+    'http://localhost:33418/callback',
+    'http://127.0.0.1:6274/oauth/callback',
+  ]) {
+    assert.equal(isAllowedRedirect(uri), true, uri);
+  }
+  for (const uri of [
+    'https://evil.example/cb',
+    'http://claude.ai/api/mcp/auth_callback',
+    'https://claude.ai.evil.example/cb',
+    'https://evilclaude.ai/cb',
+    'javascript:alert(1)',
+    'nie-adres',
+  ]) {
+    assert.equal(isAllowedRedirect(uri), false, uri);
+  }
 });

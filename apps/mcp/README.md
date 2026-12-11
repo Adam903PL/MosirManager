@@ -32,6 +32,11 @@ Serwer (`src/remote.ts`, Streamable HTTP) sam prowadzi OAuth 2.1: dynamiczna rej
 RLS, nigdy service role; te same narzędzia i limit `MOSIR_MCP_MAX_PLN` co wersja lokalna. Stan logowań jest w pamięci
 procesu – po restarcie trzeba połączyć się ponownie (następny krok: trwałe sesje albo serwer OAuth Supabase).
 
+Zabezpieczenia: rejestracja klienta przyjmuje tylko adresy powrotu Claude (`https://claude.ai`, `https://claude.com`)
+i lokalne (`localhost`, dla Claude Desktop i Claude Code); strona logowania pokazuje host, do którego wróci kod.
+`/login`: 5 prób na jedno logowanie, 20 nieudanych na IP w 15 min, ten sam komunikat dla złego hasła i zablokowanego
+konta. Rejestrację, autoryzację i token limituje router SDK.
+
 Uruchomienie: `MOSIR_SUPABASE_URL`, `MOSIR_SUPABASE_ANON_KEY`, `MOSIR_MCP_PUBLIC_URL` (publiczny adres HTTPS),
 opcjonalnie `MOSIR_MCP_MAX_PLN` i `PORT`, potem `pnpm --filter @mosir/mcp start:remote`.
 
