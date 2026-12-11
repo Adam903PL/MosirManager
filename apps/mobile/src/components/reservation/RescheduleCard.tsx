@@ -26,7 +26,7 @@ export function RescheduleCard({
   return (
     <Card>
       <Banner
-        message="Kolizja z blokadą szkoły – dotychczasowy kod został unieważniony. Wybierz nowy termin na tym obiekcie lub zwrot pieniędzy."
+        message="Kolizja z blokadą szkoły – dotychczasowy kod został unieważniony. Wybierz nowy termin na tym obiekcie, inny obiekt poniżej albo zwrot pieniędzy."
         tone="warning"
       />
       <Text style={[styles.sectionTitle, { color: theme.text }]}>

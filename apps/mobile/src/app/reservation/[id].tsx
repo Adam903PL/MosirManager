@@ -6,12 +6,14 @@ import { TicketHeader } from '@/components/reservation/TicketHeader';
 import { TicketCode } from '@/components/reservation/TicketCode';
 import { TicketAccess } from '@/components/reservation/TicketAccess';
 import { RescheduleCard } from '@/components/reservation/RescheduleCard';
+import { OtherFacilitiesCard } from '@/components/reservation/OtherFacilitiesCard';
 import { styles } from '@/components/reservation/styles';
 import { useAppTheme } from '@/constants/theme';
 import { formatPln, formatWarsawDateRange } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import { confirmAction } from '@/lib/confirm';
 import { fetchTicketData, type TicketData } from '@/lib/ticket';
+import type { Alternative } from '@/lib/alternatives';
 
 export default function TicketScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -124,6 +126,47 @@ export default function TicketScreen() {
     );
   };
 
+  // Inny obiekt: najpierw trzymamy nowy termin (PENDING, 15 min), dopiero potem zwrot za odwołany.
+  // Gdy nowy termin jest już zajęty, odwołana rezerwacja zostaje nietknięta i można wybrać coś innego.
+  const handleBookElsewhere = (alt: Alternative) => {
+    if (!ticket) return;
+    const refund = ticket.amountPln !== null ? ` (${formatPln(ticket.amountPln)})` : '';
+    confirmAction(
+      'Zarezerwować inny obiekt?',
+      `${alt.facilityName}, ${formatWarsawDateRange(alt.startDate, alt.endDate)} – ${formatPln(alt.amountPln)}. Za odwołany termin dostaniesz zwrot${refund}, a nowy opłacisz w ciągu 15 minut.`,
+      'Tak, rezerwuję',
+      async () => {
+        setError(null);
+        setResolving(true);
+        const created = await supabase.rpc('create_reservation', {
+          p_facility_id: alt.facilityId,
+          p_start: alt.slotStart,
+          p_hours: ticket.durationHours,
+          p_people: ticket.peopleCount,
+        });
+        const newEntry = created.data?.[0];
+        if (created.error || !newEntry) {
+          setResolving(false);
+          setError(created.error?.message ?? 'Nie udało się zarezerwować nowego terminu.');
+          return;
+        }
+        const refunded = await supabase.rpc('resolve_conflict', { p_entry_id: ticket.id });
+        setResolving(false);
+        if (refunded.error) {
+          setError(
+            `Nowy termin czeka na płatność w „Bilety”, ale zwrot za odwołany się nie udał: ${refunded.error.message}`,
+          );
+          return;
+        }
+        await markEntryNotificationsRead(ticket.id);
+        router.replace({
+          pathname: '/reservation/summary',
+          params: { entryId: newEntry.entry_id },
+        });
+      },
+    );
+  };
+
   const handleShare = async () => {
     if (!ticket || !ticket.credential) return;
     const term =
@@ -209,6 +252,10 @@ export default function TicketScreen() {
           handleReschedule={handleReschedule}
           handleRefundConflict={handleRefundConflict}
         />
+      )}
+
+      {ticket.status === 'TO_RESCHEDULE' && (
+        <OtherFacilitiesCard ticket={ticket} busy={resolving} onPick={handleBookElsewhere} />
       )}
 
       <TicketCode
