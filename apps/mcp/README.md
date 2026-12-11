@@ -19,6 +19,22 @@ Zmienne należy przekazać w środowisku procesu; serwer nie czyta automatycznie
 
 Start kompiluje TypeScript przez istniejący `tsc`, a następnie uruchamia serwer. Nie wymaga `tsx` ani dodatkowego runtime. Helpery czasu z `packages/shared` są kompilowane razem z pakietem; typ `Database` pochodzi z `@mosir/shared`. W integracjach MCP użyj `pnpm --silent`, aby komunikaty pnpm nie trafiały do strumienia JSON-RPC. Sam serwer rezerwuje stdout wyłącznie dla protokołu, diagnostykę kieruje na stderr.
 
+## Zdalnie: Claude w przeglądarce i na telefonie (każdy mieszkaniec swoim kontem)
+
+Wdrożony serwer: **https://mcp-production-babb3c3a.up.railway.app/mcp** (Railway, serwis `mcp`).
+
+1. claude.ai → Ustawienia → Konektory → „Dodaj własny konektor”: nazwa `MosirManager`, adres powyżej.
+2. „Połącz” otwiera stronę logowania MosirManager: e-mail i hasło własnego konta (np. `jan@demo.pl`).
+3. Konektor jest przypięty do konta Claude, więc działa też w aplikacji Claude na telefonie (włącz go w rozmowie).
+
+Serwer (`src/remote.ts`, Streamable HTTP) sam prowadzi OAuth 2.1: dynamiczna rejestracja klienta, PKCE, kody
+5 min, tokeny 1 h z odświeżaniem. Po zalogowaniu działa jako ten mieszkaniec: klucz anon + jego sesja Supabase,
+RLS, nigdy service role; te same narzędzia i limit `MOSIR_MCP_MAX_PLN` co wersja lokalna. Stan logowań jest w pamięci
+procesu – po restarcie trzeba połączyć się ponownie (następny krok: trwałe sesje albo serwer OAuth Supabase).
+
+Uruchomienie: `MOSIR_SUPABASE_URL`, `MOSIR_SUPABASE_ANON_KEY`, `MOSIR_MCP_PUBLIC_URL` (publiczny adres HTTPS),
+opcjonalnie `MOSIR_MCP_MAX_PLN` i `PORT`, potem `pnpm --filter @mosir/mcp start:remote`.
+
 ## Claude Code
 
 Uruchom w katalogu repo po ustawieniu zmiennych powyżej:

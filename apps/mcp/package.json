@@ -7,12 +7,17 @@
     "start": "node scripts/start.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint --config ../../node_modules/eslint-config-next/dist/typescript.js src scripts",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "start:remote": "tsc && node dist/apps/mcp/src/remote.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@mosir/shared": "workspace:*",
     "@supabase/supabase-js": "^2.86.0",
+    "express": "5.3.0",
     "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6"
   }
 }
