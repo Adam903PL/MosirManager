@@ -84,6 +84,11 @@ function recordFailure(ip: string) {
     entry.count += 1;
   }
 }
+
+function forgiveFailure(ip: string) {
+  const entry = failuresByIp.get(ip);
+  if (entry && entry.count > 0) entry.count -= 1;
+}
 const codes = new Map<
   string,
   { clientId: string; params: AuthorizationParams; userId: string; at: number }
@@ -243,8 +248,6 @@ app.post('/login', express.urlencoded({ extended: false }), async (req: Request,
   }
   const redirectHost = new URL(pending.params.redirectUri).host;
   const fail = (status: number, message: string) => {
-    recordFailure(ip);
-    pending.tries += 1;
     if (pending.tries >= MAX_TRIES_PER_LOGIN) {
       pendingLogins.delete(id);
       res.status(429).type('text').send('Zbyt wiele prób. Wróć do Claude i połącz się ponownie.');
@@ -262,6 +265,14 @@ app.post('/login', express.urlencoded({ extended: false }), async (req: Request,
       .send(loginPage(id, redirectHost, 'Podaj e-mail i hasło.'));
     return;
   }
+  // Próbę liczymy przed await: równoległe żądania nie mogą ominąć limitów. Udane logowanie zwraca ją adresowi IP.
+  if (pending.tries >= MAX_TRIES_PER_LOGIN) {
+    pendingLogins.delete(id);
+    res.status(429).type('text').send('Zbyt wiele prób. Wróć do Claude i połącz się ponownie.');
+    return;
+  }
+  pending.tries += 1;
+  recordFailure(ip);
   const db = createClient<Database>(SUPABASE_URL, SUPABASE_KEY, {
     auth: { persistSession: false, autoRefreshToken: true },
   });
@@ -291,6 +302,7 @@ app.post('/login', express.urlencoded({ extended: false }), async (req: Request,
     return;
   }
 
+  forgiveFailure(ip);
   const previous = residents.get(data.user.id);
   residents.set(data.user.id, {
     userId: data.user.id,
