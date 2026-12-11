@@ -402,7 +402,7 @@ Szczegóły przygotowania, resetów i Q&A: [SPEECH.md](docs/SPEECH.md).
 
 - TypeScript `strict`, ESLint + Prettier, zero `any`, zero sekretów w repo, `.env.example`.
 - Skrypty w root: `pnpm lint`, `pnpm typecheck`, `pnpm test` (pgTAP przez `supabase test db`), `pnpm test:unit`.
-- Wyniki po nocnych poprawkach: 245 testów pgTAP w 17 plikach zielonych (strumień DB); 32/32 unit PASS, w tym 10 mobile; próba Cloud S1/S2/S3/S6/S7 po wdrożeniu web 29/29 PASS (koordynator).
+- Wyniki po nocnych poprawkach: 245 testów pgTAP w 17 plikach zielonych (strumień DB); 37/37 unit PASS, w tym 15 mobile; próba Cloud S1/S2/S3/S6/S7 po wdrożeniu web 29/29 PASS (koordynator).
 - Testy pgTAP (minimum): kolizja dwóch rezerwacji, wygaśnięcie PENDING, blokada szkoły przestawia rezerwację na TO_RESCHEDULE,
   brak rezerwacji w czasie szkoły, ważność kodu w czasie, 5 złych prób → alert, RLS (dyrektor A nie widzi szkoły B), user nie wywoła `confirm_payment`.
 - Małe commity z sensownymi opisami. Typy DB generowane do `packages/shared`.

@@ -215,9 +215,10 @@ unieważnionych kodów ani blokad. Daty w seedzie zależą od dnia jego uruchomi
    i szary **„Czas szkoły”** w kalendarzu. Gdy do blokady pozostało mniej niż 72 godziny,
    zwykła blokada zostanie odrzucona; do demonstracji awarii zaznacz **„Blokada awaryjna”**
    i ponownie wykonaj podgląd oraz zatwierdzenie.
-5. **Jan, mobile → „Bilety” → „Moje rezerwacje”:** odśwież gestem w dół. Zobaczysz powiadomienie
-   **„Wybierz nowy termin lub zwrot →”** i status **„Wymaga przeniesienia”**.
-   Otwórz powiadomienie lub rezerwację: poprzedni kod jest unieważniony.
+5. **Jan, mobile → zakładka „Powiadomienia”** (plakietka z liczbą nowych, odświeżana co 15 s):
+   karta **„Odwołany termin”** z obiektem, terminem i powodem, a pod nią
+   **„Zobacz, co się stało, i wybierz nowy termin →”**. W „Bilety” rezerwacja ma status
+   **„Wymaga przeniesienia”**. Otwórz powiadomienie lub rezerwację: poprzedni kod jest unieważniony.
 6. **Jan, ekran biletu:** wybierz jedną z **„Proponowane terminy”**, kliknij
    **„Przenieś na wybrany termin”**. Zobaczysz nowy termin, status **„Opłacona”** i nowy kod.
    Alternatywnie kliknij **„Chcę zwrot pieniędzy”**, potem **„Tak, chcę zwrot”**:
@@ -305,8 +306,8 @@ pnpm build         # produkcyjny build web
 ```
 
 Po poprawkach z nocy 10/11.12: **245 testów pgTAP w 17 plikach, wszystkie zielone**
-(wynik strumienia DB; liczba asercji potwierdzona w plikach). `pnpm test:unit`: **32/32 PASS**,
-w tym 10 testów logiki mobile. Próba S1, S2, S3, S6 i S7 na Supabase Cloud po wdrożeniu web:
+(wynik strumienia DB; liczba asercji potwierdzona w plikach). `pnpm test:unit`: **37/37 PASS**,
+w tym 15 testów logiki mobile. Próba S1, S2, S3, S6 i S7 na Supabase Cloud po wdrożeniu web:
 **29/29 kroków PASS** (wynik koordynatora; nie zastępuje próby fizycznego telefonu).
 Powtórzenie próby: `pnpm rehearsal` uruchamia `scripts/rehearsal.mjs`, korzystając z konfiguracji
 `apps/mobile/.env.local` (lub tych samych zmiennych środowiskowych) i działającego web z symulatorem zamków:
