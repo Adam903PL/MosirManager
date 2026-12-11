@@ -78,7 +78,7 @@ Zdejmowanie blokad `/school` (audyt): Codex Web A – ✅ dialog i server action
 - Rezerwacje, przeniesienia i dostępność: start najwyżej 21 dni od `app_now()`; seed planu szkoły obejmuje początkowe 4 tygodnie; reguła school_timetable i codzienny cron dosuwają go na 28 dni.
 - Nowa blokada szkoły wypełnia tylko luki, bez scalania z lekcjami; okres w całości szkolny daje czytelny błąd.
 - `remove_school_block` zdejmuje wszystkie niezakończone części jednej blokady szkoły/MOSiR, zachowuje stały plan i nie przywraca przesuniętych rezerwacji ani kodów.
-- Weryfikacja po nocnych poprawkach: 245 pgTAP w 17 plikach zielonych (strumień DB), 37/37 unit PASS, próba Cloud S1/S2/S3/S6/S7 po wdrożeniu web 29/29 kroków PASS (koordynator). Próbę API/web odtwarza `pnpm rehearsal` (`scripts/rehearsal.mjs`); próba fizycznego telefonu pozostaje osobna.
+- Weryfikacja po nocnych poprawkach: 245 pgTAP w 17 plikach zielonych (strumień DB), 40/40 unit PASS, próba Cloud S1/S2/S3/S6/S7 po wdrożeniu web 29/29 kroków PASS (koordynator). Próbę API/web odtwarza `pnpm rehearsal` (`scripts/rehearsal.mjs`); próba fizycznego telefonu pozostaje osobna.
 
 ## Saldo i asystent
 

@@ -221,6 +221,10 @@ unieważnionych kodów ani blokad. Daty w seedzie zależą od dnia jego uruchomi
    **„Wymaga przeniesienia”**. Otwórz powiadomienie lub rezerwację: poprzedni kod jest unieważniony.
 6. **Jan, ekran biletu:** wybierz jedną z **„Proponowane terminy”**, kliknij
    **„Przenieś na wybrany termin”**. Zobaczysz nowy termin, status **„Opłacona”** i nowy kod.
+   Gdy terminy tego obiektu nie pasują, karta **„Nie pasuje? Inny obiekt”** pokazuje wolne terminy tej samej
+   długości w innych obiektach, które mieszczą grupę (najpierw ten sam typ, najbliżej pierwotnej godziny).
+   Wybór najpierw trzyma nowy termin (15 min), potem zwraca pieniądze za odwołany i otwiera płatność po cenie
+   nowego obiektu.
    Alternatywnie kliknij **„Chcę zwrot pieniędzy”**, potem **„Tak, chcę zwrot”**:
    status zmieni się na **„Zwrócona”**.
    To dwie alternatywy dla jednej kolizji; do pokazania obu potrzebne są dwie rezerwacje.
@@ -306,8 +310,8 @@ pnpm build         # produkcyjny build web
 ```
 
 Po poprawkach z nocy 10/11.12: **245 testów pgTAP w 17 plikach, wszystkie zielone**
-(wynik strumienia DB; liczba asercji potwierdzona w plikach). `pnpm test:unit`: **37/37 PASS**,
-w tym 15 testów logiki mobile. Próba S1, S2, S3, S6 i S7 na Supabase Cloud po wdrożeniu web:
+(wynik strumienia DB; liczba asercji potwierdzona w plikach). `pnpm test:unit`: **40/40 PASS**,
+w tym 18 testów logiki mobile. Próba S1, S2, S3, S6 i S7 na Supabase Cloud po wdrożeniu web:
 **29/29 kroków PASS** (wynik koordynatora; nie zastępuje próby fizycznego telefonu).
 Powtórzenie próby: `pnpm rehearsal` uruchamia `scripts/rehearsal.mjs`, korzystając z konfiguracji
 `apps/mobile/.env.local` (lub tych samych zmiennych środowiskowych) i działającego web z symulatorem zamków:

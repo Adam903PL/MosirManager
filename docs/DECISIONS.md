@@ -6,7 +6,7 @@ Testy pgTAP sprawdzają kolizje, wygasanie, płatności, okna kodów, lockout, b
 uprawnienia, zaproszenia i obsługę urządzeń. Timer UI sprawdzamy osobno w aplikacji;
 pgTAP nie sprawdza działania harmonogramu crona ani fizycznego wyjścia ewakuacyjnego.
 Po poprawkach z nocy 10/11.12: **245 testów pgTAP w 17 plikach, wszystkie zielone** (wynik strumienia DB).
-Sprawdzenie `pnpm test:unit`: **37/37 PASS**, w tym 15 testów logiki mobile. Próba S1, S2, S3, S6 i S7
+Sprawdzenie `pnpm test:unit`: **40/40 PASS**, w tym 18 testów logiki mobile. Próba S1, S2, S3, S6 i S7
 na Supabase Cloud po wdrożeniu web: **29/29 kroków PASS** (wynik koordynatora). Integracja sprzętowa pozostaje projektem.
 
 ---
@@ -210,3 +210,12 @@ Wybór terminu pokazuje statusy wolne i wybrane: obecny kontrakt
 `get_availability` nie rozróżnia przyczyn niedostępności, więc UI nie zgaduje, czy termin zajmuje szkoła czy rezerwacja.
 Konfiguracja Expo ma `userInterfaceStyle: light`, zgodnie z jasną paletą interfejsu;
 ustawienie potwierdzono po pobraniu zmian porządkowych.
+
+## Przeniesienie do innego obiektu (11.12, rano)
+
+Po odwołaniu terminu przez szkołę mieszkaniec dostaje propozycje w tym samym obiekcie (ta sama cena, przeniesienie
+bez dopłaty przez `resolve_conflict`) oraz, gdy te nie pasują, terminy w innych obiektach. Inny obiekt ma inną cenę
+i pojemność, więc nie przenosimy płatności: najpierw powstaje nowa rezerwacja PENDING (termin trzymany 15 min),
+potem zwrot za odwołaną i zwykła płatność. Kolejność chroni mieszkańca: jeśli nowy termin jest już zajęty, odwołana
+rezerwacja zostaje nietknięta. Bez nowej funkcji w bazie – te same RPC co aplikacja; jedną transakcję z dopłatą
+różnicy zostawiamy jako następny krok.
