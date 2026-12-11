@@ -77,9 +77,17 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: Spacing.sm,
   },
   optionInfo: {
+    flex: 1,
     gap: 2,
+  },
+  optionHint: {
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
   },
   optionDay: {
     fontSize: 14,

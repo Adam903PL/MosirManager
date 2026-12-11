@@ -51,10 +51,12 @@ export function RescheduleCard({
                 ]}
               >
                 <View style={styles.optionInfo}>
-                  <Text style={[styles.optionDay, { color: theme.text }]}>
-                    {opt.dayLabel}
-                    {idx === 0 ? ' (najbliżej pierwotnego terminu)' : ''}
-                  </Text>
+                  {idx === 0 ? (
+                    <Text style={[styles.optionHint, { color: theme.primary }]}>
+                      Najbliżej pierwotnego terminu
+                    </Text>
+                  ) : null}
+                  <Text style={[styles.optionDay, { color: theme.text }]}>{opt.dayLabel}</Text>
                   <Text style={[styles.optionHours, { color: theme.primary }]}>
                     {formatWarsawTime(opt.startDate)}–{formatWarsawTime(opt.endDate)}
                   </Text>
