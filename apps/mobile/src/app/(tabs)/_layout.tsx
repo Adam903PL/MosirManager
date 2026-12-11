@@ -1,9 +1,11 @@
 import { Tabs } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useAppTheme } from '@/constants/theme';
+import { useUnreadNotifications } from '@/lib/useUnreadNotifications';
 
 export default function TabsLayout() {
   const theme = useAppTheme();
+  const unread = useUnreadNotifications();
 
   return (
     <Tabs
@@ -45,6 +47,20 @@ export default function TabsLayout() {
                 android: 'confirmation_number',
                 web: 'confirmation_number',
               }}
+              tintColor={color}
+              size={size}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="notifications"
+        options={{
+          title: 'Powiadomienia',
+          tabBarBadge: unread > 0 ? unread : undefined,
+          tabBarIcon: ({ color, size }) => (
+            <SymbolView
+              name={{ ios: 'bell.fill', android: 'notifications', web: 'notifications' }}
               tintColor={color}
               size={size}
             />

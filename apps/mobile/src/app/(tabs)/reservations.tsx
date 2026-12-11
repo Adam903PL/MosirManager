@@ -13,15 +13,14 @@ import {
   formatDurationUntil,
   formatPln,
   formatWarsawDateRange,
-  formatWarsawTime,
   parsePgTimestamp,
   parseTstzrange,
 } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
+import { useUnreadNotifications } from '@/lib/useUnreadNotifications';
 
 type EntryStatus = Database['public']['Enums']['entry_status'];
 type FacilityType = Database['public']['Enums']['facility_type'];
-type NotificationRow = Database['public']['Tables']['notifications']['Row'];
 
 type ReservationRow = {
   id: string;
@@ -86,15 +85,13 @@ function getValidityBadge(
 
 async function fetchMyReservations(userId: string): Promise<{
   rows: ReservationRow[];
-  notifications: NotificationRow[];
   appNowMs: number;
   error: string | null;
 }> {
   const expired = await supabase.rpc('expire_pending');
-  if (expired.error)
-    return { rows: [], notifications: [], appNowMs: 0, error: expired.error.message };
+  if (expired.error) return { rows: [], appNowMs: 0, error: expired.error.message };
 
-  const [entriesRes, notifRes, nowRes] = await Promise.all([
+  const [entriesRes, nowRes] = await Promise.all([
     supabase
       .from('calendar_entries')
       .select(
@@ -103,29 +100,14 @@ async function fetchMyReservations(userId: string): Promise<{
       .eq('kind', 'RESERVATION')
       .eq('organizer_id', userId)
       .order('created_at', { ascending: false }),
-    supabase
-      .from('notifications')
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(10),
     supabase.rpc('app_now'),
   ]);
 
-  if (
-    notifRes.error ||
-    nowRes.error ||
-    !nowRes.data ||
-    !Number.isFinite(parsePgTimestamp(nowRes.data).getTime())
-  ) {
+  if (nowRes.error || !nowRes.data || !Number.isFinite(parsePgTimestamp(nowRes.data).getTime())) {
     return {
       rows: [],
-      notifications: [],
       appNowMs: 0,
-      error:
-        notifRes.error?.message ??
-        nowRes.error?.message ??
-        'Nie udało się pobrać czasu serwera. Ponów pobieranie.',
+      error: nowRes.error?.message ?? 'Nie udało się pobrać czasu serwera. Ponów pobieranie.',
     };
   }
   const appNowMs = parsePgTimestamp(nowRes.data).getTime();
@@ -133,7 +115,6 @@ async function fetchMyReservations(userId: string): Promise<{
   if (entriesRes.error) {
     return {
       rows: [],
-      notifications: (notifRes.data ?? []) as NotificationRow[],
       appNowMs,
       error: entriesRes.error.message,
     };
@@ -161,7 +142,6 @@ async function fetchMyReservations(userId: string): Promise<{
 
   return {
     rows,
-    notifications: (notifRes.data ?? []) as NotificationRow[],
     appNowMs,
     error: null,
   };
@@ -173,7 +153,7 @@ export default function ReservationsScreen() {
   const theme = useAppTheme();
 
   const [rows, setRows] = useState<ReservationRow[]>([]);
-  const [notifications, setNotifications] = useState<NotificationRow[]>([]);
+  const unreadCount = useUnreadNotifications();
   const [appNowMs, setAppNowMs] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -186,7 +166,6 @@ export default function ReservationsScreen() {
       void fetchMyReservations(user.id).then((res) => {
         if (!active) return;
         setRows(res.rows);
-        setNotifications(res.notifications);
         setAppNowMs(res.appNowMs);
         setError(res.error);
         setLoading(false);
@@ -202,55 +181,14 @@ export default function ReservationsScreen() {
     setRefreshing(true);
     const res = await fetchMyReservations(user.id);
     setRows(res.rows);
-    setNotifications(res.notifications);
     setAppNowMs(res.appNowMs);
     setError(res.error);
     setRefreshing(false);
   }, [user]);
 
-  const handleNotificationPress = async (notif: NotificationRow) => {
-    if (!notif.read_at) {
-      const readAt = new Date().toISOString();
-      const { error: notificationError } = await supabase
-        .from('notifications')
-        .update({ read_at: readAt })
-        .eq('id', notif.id);
-      if (notificationError) {
-        setError(
-          `Nie udało się oznaczyć powiadomienia jako przeczytane: ${notificationError.message}`,
-        );
-        return;
-      }
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === notif.id ? { ...n, read_at: readAt } : n)),
-      );
-    }
-    if (notif.entry_id) {
-      router.push({ pathname: '/reservation/[id]', params: { id: notif.entry_id } });
-    }
-  };
-
-  const handleMarkAllRead = async () => {
-    if (!user) return;
-    const unreadIds = notifications.filter((n) => !n.read_at).map((n) => n.id);
-    if (unreadIds.length === 0) return;
-    const readAt = new Date().toISOString();
-    const { error: notificationError } = await supabase
-      .from('notifications')
-      .update({ read_at: readAt })
-      .in('id', unreadIds);
-    if (notificationError) {
-      setError(`Nie udało się oznaczyć powiadomień jako przeczytane: ${notificationError.message}`);
-      return;
-    }
-    setNotifications((prev) => prev.map((n) => ({ ...n, read_at: n.read_at ?? readAt })));
-  };
-
   if (loading) {
     return <LoadingState label="Wczytywanie rezerwacji…" />;
   }
-
-  const unreadCount = notifications.filter((n) => !n.read_at).length;
 
   return (
     <FlatList
@@ -273,68 +211,27 @@ export default function ReservationsScreen() {
           {error ? <Banner message={error} tone="danger" /> : null}
           {error ? <Button title="Ponów" onPress={() => void handleRefresh()} /> : null}
 
-          {notifications.length > 0 ? (
-            <Card>
-              <View style={styles.notifHeader}>
-                <View style={styles.notifTitleRow}>
-                  <Text style={[styles.notifSectionTitle, { color: theme.text }]}>
-                    Powiadomienia
-                  </Text>
-                  {unreadCount > 0 ? <Badge label={`${unreadCount} nowe`} tone="danger" /> : null}
-                </View>
-                {unreadCount > 0 ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    hitSlop={8}
-                    onPress={() => void handleMarkAllRead()}
-                  >
-                    <Text style={[styles.markReadText, { color: theme.primary }]}>
-                      Oznacz przeczytane
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </View>
-
-              <View style={styles.notifList}>
-                {notifications.map((notif) => {
-                  const isUnread = !notif.read_at;
-                  const created = parsePgTimestamp(notif.created_at);
-                  return (
-                    <Pressable
-                      key={notif.id}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${isUnread ? 'Nowe powiadomienie. ' : ''}${notif.title}. ${notif.body}`}
-                      onPress={() => void handleNotificationPress(notif)}
-                      style={({ pressed }) => [
-                        styles.notifItem,
-                        {
-                          backgroundColor: isUnread ? theme.warningSoft : theme.surfaceMuted,
-                          borderColor: isUnread ? theme.warning : theme.border,
-                          opacity: pressed ? 0.82 : 1,
-                        },
-                      ]}
-                    >
-                      <View style={styles.notifItemTop}>
-                        <Text style={[styles.notifTitle, { color: theme.text }]}>
-                          {notif.title}
-                        </Text>
-                        <Text style={[styles.notifTime, { color: theme.textMuted }]}>
-                          {formatWarsawTime(created)}
-                        </Text>
-                      </View>
-                      <Text style={[styles.notifBody, { color: theme.textSecondary }]}>
-                        {notif.body}
-                      </Text>
-                      {notif.entry_id ? (
-                        <Text style={[styles.notifAction, { color: theme.primary }]}>
-                          Wybierz nowy termin lub zwrot →
-                        </Text>
-                      ) : null}
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </Card>
+          {unreadCount > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Nowe powiadomienia: ${unreadCount}. Otwórz powiadomienia`}
+              onPress={() => router.push('/notifications')}
+              style={({ pressed }) => [
+                styles.notifLink,
+                {
+                  backgroundColor: theme.dangerSoft,
+                  borderColor: theme.danger,
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}
+            >
+              <Text style={[styles.notifLinkText, { color: theme.text }]}>
+                {unreadCount === 1
+                  ? 'Masz nowe powiadomienie o zmianie rezerwacji'
+                  : `Masz nowe powiadomienia (${unreadCount})`}
+              </Text>
+              <Text style={[styles.notifLinkCta, { color: theme.primary }]}>Zobacz →</Text>
+            </Pressable>
           ) : null}
         </View>
       }
@@ -448,59 +345,23 @@ const styles = StyleSheet.create({
   headerContainer: {
     gap: Spacing.md,
   },
-  notifHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-  },
-  notifTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  notifSectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  markReadText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  notifList: {
-    gap: Spacing.sm,
-    marginTop: Spacing.xs,
-  },
-  notifItem: {
+  notifLink: {
     borderRadius: Radius.md,
     borderWidth: 1,
     padding: Spacing.md,
-    gap: Spacing.xs,
-  },
-  notifItemTop: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
     gap: Spacing.sm,
   },
-  notifTitle: {
+  notifLinkText: {
     fontSize: 14,
     fontWeight: '700',
     flex: 1,
   },
-  notifTime: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  notifBody: {
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  notifAction: {
-    fontSize: 13,
+  notifLinkCta: {
+    fontSize: 14,
     fontWeight: '700',
-    marginTop: 2,
   },
   emptyTitle: {
     fontSize: 17,
