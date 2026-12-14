@@ -7,6 +7,28 @@ Szkoła zarządza swoim czasem, MOSiR jest operatorem i dyspozytorem.
 
 Projekt na hackathon „Sport po dzwonku” (MOSiR Lublin × Techni Schools, 10–11.12.2026).
 
+## 🥈 2. miejsce na Techni CodeCamp #7
+
+MosirManager zajął **2. miejsce** w hackathonie Techni CodeCamp #7 „Sport po dzwonku”
+(Techni Schools × MOSiR Lublin, 10–11.12.2026). Nagroda: **1200 zł**.
+
+Wyniki i relacja organizatora: [post Techni Schools na LinkedIn](https://www.linkedin.com/posts/technischools_technischools-technikumprogramistyczne-hackathon-activity-7537205055830126592-qwjC).
+
+<p align="center">
+  <img src="docs/hackathon/podium.jpg" alt="Laureaci trzech pierwszych miejsc z czekami na 1000, 1200 i 1500 zł" width="100%">
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/hackathon/nagroda.jpg" alt="Członek zespołu z czekiem na 1200 zł za zajęcie II miejsca"></td>
+    <td width="50%"><img src="docs/hackathon/czek.jpg" alt="Czek Techni CodeCamp #7 na 1200 zł za zajęcie II miejsca, z podpisami"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/hackathon/zespol.jpg" alt="Zespół z laptopem na widowni"></td>
+    <td width="50%"><img src="docs/hackathon/kawa.jpg" alt="Laptop z ekranem blokady o 9:05 i kawa na stoliku"></td>
+  </tr>
+</table>
+
 ## Panele i adresy
 
 | Panel      | Dla kogo i do czego                                                                       | Uruchomienie / adres                                                                                                                           |
